@@ -2,7 +2,7 @@
 import {describe,it,expect,vi} from 'vitest';
 import sharp from 'sharp';
 import {zipSync,strToU8} from 'fflate';
-import {validateAttachment,selectAttachments,storeAttachment} from './responseAttachments';
+import {validateAttachment,selectAttachments,storeAttachment,storeRenderedPair} from './responseAttachments';
 import {db} from './pocketHrData';
 vi.mock('./pocketHrData',()=>({db:vi.fn()}));
 describe('private response attachment validation',()=>{
@@ -20,6 +20,11 @@ describe('private response attachment validation',()=>{
   expect((await validateAttachment('form.xlsx',Buffer.from(zipSync(entries)).toString('base64'))).mime).toContain('spreadsheetml');
   await expect(validateAttachment('form.xlsx',Buffer.from(zipSync({...entries,'xl/vbaProject.bin':strToU8('macro')})).toString('base64'))).rejects.toThrow();
   await expect(validateAttachment('form.xlsx',Buffer.from(zipSync({...entries,'xl/bomb.xml':new Uint8Array(21*1024*1024)})).toString('base64'))).rejects.toThrow();
+ });
+ it('accepts a macro-free OOXML Word document',async()=>{
+  const entries={'[Content_Types].xml':strToU8('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'),'word/document.xml':strToU8('<w:document/>'),'_rels/.rels':strToU8('<Relationships/>')};
+  expect((await validateAttachment('revised.docx',Buffer.from(zipSync(entries)).toString('base64'))).mime).toContain('wordprocessingml');
+  await expect(validateAttachment('revised.docx',Buffer.from(zipSync({...entries,'word/vbaProject.bin':strToU8('macro')})).toString('base64'))).rejects.toThrow();
  });
  it('rejects traversal names and more than five files',async()=>{
   await expect(validateAttachment('../file.pdf',Buffer.from('%PDF-1.7\n%%EOF').toString('base64'))).rejects.toThrow();
@@ -46,6 +51,11 @@ describe('private response attachment validation',()=>{
    vi.unstubAllEnvs();
    vi.unstubAllGlobals();
   }
+ });
+
+ it('refuses mismatched rendered pairs before reaching Storage',async()=>{
+  await expect(storeRenderedPair('request-1',[{name:'one.png',base64:''},{name:'two.png',base64:''}],'jobtest')).rejects.toThrow('invalid_render_pair');
+  await expect(storeRenderedPair('../invalid',[{name:'one.xlsx',base64:''},{name:'two.png',base64:''}],'jobtest')).rejects.toThrow('invalid_render_pair');
  });
 
 });

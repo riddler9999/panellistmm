@@ -109,6 +109,9 @@ export function ConsultationDashboard({side = 'user'}: {side?: 'user'|'admin'}) 
 
   const responseOptions = editing ? optionsText.split('\n').map(value=>value.trim()).filter(Boolean) : active?.draftOptions ?? [];
   const responseAttachments = editing ? attachments : active?.draftAttachments ?? [];
+  const originalAttachmentIds = new Set((active?.draftAttachments ?? []).map(file=>file.id));
+  const revisedAttachments = attachments.filter(file=>!originalAttachmentIds.has(file.id));
+  const approvalAttachments = editing && revisedAttachments.length ? revisedAttachments : responseAttachments;
   const responseContent = editing ? actionDraft : active?.history.at(-1)?.content ?? '';
 
   async function approveTicket() {
@@ -117,7 +120,7 @@ export function ConsultationDashboard({side = 'user'}: {side?: 'user'|'admin'}) 
     try {
       const response = await fetch('/api/consultation-approve', {
         method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'approve',requestId:active.ticketId,expectedRevision:active.revision ?? 0,content:responseContent,draftVersion:editing ? editingVersion : active.draftVersion,options:responseOptions,attachmentIds:responseAttachments.map(file=>file.id)})
+        body:JSON.stringify({action:'approve',requestId:active.ticketId,expectedRevision:active.revision ?? 0,content:responseContent,draftVersion:editing ? editingVersion : active.draftVersion,options:responseOptions,attachmentIds:approvalAttachments.map(file=>file.id)})
       });
       if (!response.ok) { setActionError(response.status===409?'This request changed. Reload and review again.':'Approval was not published. Retry after checking the request.'); return; }
       const refreshed = await fetch(consultationUrl,{credentials:'include',cache:'no-store'});
@@ -181,11 +184,18 @@ export function ConsultationDashboard({side = 'user'}: {side?: 'user'|'admin'}) 
       if(!response.ok)throw new Error('upload_failed');
       const uploaded=await response.json() as ResponseAttachment;
       setAttachments(current=>[...current,uploaded]);
-    }catch{setActionError('Could not attach this file. Use a valid PNG, Excel (.xlsx), or PDF up to 2 MB.');}
+    }catch{setActionError('Could not attach this file. Use a valid PNG, Excel (.xlsx), Word (.docx), or PDF up to 2 MB.');}
     finally{setUploading(false);}
   }
   function fileLinks(files:ResponseAttachment[]|undefined,revision:number){
-    return files?.length ? <ul className="consult-attachments">{files.map(file=><li key={file.id}><a href={'/api/consultation-file?id='+encodeURIComponent(file.id)+'&revision='+revision} download>{file.name}</a><small> · {Math.ceil(file.size/1024)} KB</small></li>)}</ul> : null;
+    return files?.length ? <ul className="consult-attachments">{files.map(file=>{
+      const url='/api/consultation-file?id='+encodeURIComponent(file.id)+'&revision='+revision;
+      return <li key={file.id}>
+        {file.mime==='image/png' ? <details><summary>Preview {file.name}</summary><img src={url+'&inline=1'} alt={file.name} style={{maxWidth:'100%',maxHeight:480,objectFit:'contain'}} loading="lazy"/></details> : null}
+        <a href={url} download>{file.mime.includes('spreadsheetml')?'Download Excel: ':file.mime.includes('wordprocessingml')?'Download Word: ':'Download: '}{file.name}</a>
+        <small> · {Math.ceil(file.size/1024)} KB</small>
+      </li>;
+    })}</ul> : null;
   }
   function messageText(content:string|undefined){
     return <p>{messageParts(content??'').map((part,index)=>part.type==='link'
@@ -226,12 +236,15 @@ export function ConsultationDashboard({side = 'user'}: {side?: 'user'|'admin'}) 
             {editing ? <><label htmlFor="consult-action-draft">Edit response</label><textarea id="consult-action-draft" value={actionDraft} onChange={event=>setActionDraft(event.target.value)} maxLength={45000}/>
               <label htmlFor="consult-options">Multiple-choice answers (optional, up to 8, one per line)</label><textarea id="consult-options" value={optionsText} onChange={e=>setOptionsText(e.target.value)} placeholder="Leave empty for a written answer"/>
               <p>The user can always write their own answer without selecting an option.</p>
-              <label htmlFor="consult-file">Attach PNG, Excel (.xlsx), or PDF — up to 2 MB each, 5 files</label>
-              <input id="consult-file" type="file" accept=".png,.xlsx,.pdf" disabled={uploading||attachments.length>=5||actionSubmitting} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadFile(file);e.target.value='';}}/>
+              <h3>Original File</h3>
+              {active.draftAttachments?.length ? fileLinks(active.draftAttachments,active.revision??0) : <p>No generated file attached.</p>}
+              <label htmlFor="consult-file">Upload Revised File — PNG, Excel (.xlsx), Word (.docx), or PDF — up to 2 MB each</label>
+              <input id="consult-file" type="file" accept=".png,.xlsx,.docx,.pdf" disabled={uploading||attachments.length>=5||actionSubmitting} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadFile(file);e.target.value='';}}/>
               {uploading&&<p role="status">Uploading…</p>}
-              <ul>{attachments.map(file=><li key={file.id}>{file.name} <button type="button" disabled={uploading||actionSubmitting} onClick={()=>setAttachments(current=>current.filter(item=>item.id!==file.id))}>Remove {file.name}</button></li>)}</ul>
+              <h3>Revised File</h3>
+              {revisedAttachments.length ? <ul>{revisedAttachments.map(file=><li key={file.id}><a href={'/api/consultation-file?id='+encodeURIComponent(file.id)+'&revision='+(active.revision??0)} download>Download Revised: {file.name}</a> <button type="button" disabled={uploading||actionSubmitting} onClick={()=>setAttachments(current=>current.filter(item=>item.id!==file.id))}>Remove {file.name}</button></li>)}</ul> : <p>No revised file uploaded.</p>}
             </> : <>{messageText(responseContent)}{responseOptions.length>0&&<ul>{responseOptions.map(option=><li key={option}>{option}</li>)}</ul>}</>}
-            <div className="consult-action-buttons"><button type="button" disabled={actionSubmitting || uploading || !responseContent.trim()} onClick={approveTicket}>{actionSubmitting?'Approving…':'Approve'}</button>
+            <div className="consult-action-buttons"><button type="button" disabled={actionSubmitting || uploading || !responseContent.trim()} onClick={approveTicket}>{actionSubmitting?'Approving…':'Approve & Send'}</button>
             {editing ? <button type="button" className="consult-secondary" disabled={actionSubmitting||uploading} onClick={()=>{setEditing(false);setActionDraft('');}}>Cancel edit</button> : <button type="button" className="consult-secondary" disabled={actionSubmitting} onClick={beginEdit}>Edit</button>}</div>
           </article>}
           {!active.responseApproved && !active.closed && !(role!=='User'&&responseContent) && <p className="consult-empty">{active.syncPending?'Sending your follow-up…':'Waiting for a reviewed response.'}</p>}
@@ -243,7 +256,7 @@ export function ConsultationDashboard({side = 'user'}: {side?: 'user'|'admin'}) 
           </section>}
         </section>}
         {tab === 'Details' && <section className="state-card consult-details"><h2>Request Details</h2>{role!=='User'&&active.requesterEmail&&<div className="consult-actions"><label htmlFor="requester-name">Requester name</label><input id="requester-name" maxLength={120} value={requesterName} onChange={e=>setRequesterName(e.target.value)}/><button disabled={actionSubmitting||!requesterName.trim()} onClick={saveRequesterName}>Save name</button>{actionError&&<p role="alert">{actionError}</p>}</div>}<dl><div><dt>Request ID</dt><dd>{active.ticketId}</dd></div><div><dt>Subject</dt><dd>{active.title}</dd></div><div><dt>Status</dt><dd><span className={`consult-badge tone-${statusClass(active.status)}`}>{ticketStatus(active.status, role)}</span></dd></div>{active.category && <div><dt>Category</dt><dd>{active.category}</dd></div>}{active.createdAt && <div><dt>Created</dt><dd>{active.createdAt}</dd></div>}{active.description && <div><dt>Description</dt><dd>{active.description}</dd></div>}{role !== 'User' && active.reviewStatus && <div><dt>Review Status</dt><dd>{active.reviewStatus}</dd></div>}{role !== 'User' && active.processingStatus && <div><dt>Processing Status</dt><dd>{active.processingStatus}</dd></div>}{role !== 'User' && active.artifact?.status && <div><dt>Artifact Status</dt><dd>{active.artifact.status}</dd></div>}</dl></section>}
-        {tab === 'Files' && <section className="state-card consult-files"><div className="consult-file-icon"><ConsultationIcon name="files"/></div>{fileLinks(active.attachments,active.revision??0)}{active.conversation?.map((entry,index)=><div key={index}>{fileLinks(entry.attachments,entry.revision)}</div>)}{role !== 'User' && active.artifact?.title ? <><h2>{active.artifact.title}</h2><p>{[active.artifact.type, active.artifact.format, active.artifact.status].filter(Boolean).join(' · ')}</p></> : <><h2>{active.attachments?.length||active.conversation?.some(entry=>entry.attachments?.length)?'Approved files':'No files available'}</h2><p>Only verified, authorized attachments will appear here.</p></>}</section>}
+        {tab === 'Files' && <section className="state-card consult-files"><div className="consult-file-icon"><ConsultationIcon name="files"/></div>{role!=='User'&&!active.responseApproved&&active.draftAttachments?.length?<><h2>Original File</h2>{fileLinks(active.draftAttachments,active.revision??0)}</>:null}{fileLinks(active.attachments,active.revision??0)}{active.conversation?.map((entry,index)=><div key={index}>{fileLinks(entry.attachments,entry.revision)}</div>)}{role !== 'User' && active.artifact?.title ? <><h2>{active.artifact.title}</h2><p>{[active.artifact.type, active.artifact.format, active.artifact.status].filter(Boolean).join(' · ')}</p></> : <><h2>{active.attachments?.length||active.conversation?.some(entry=>entry.attachments?.length)?'Approved files':'No files available'}</h2><p>Only verified, authorized attachments will appear here.</p></>}</section>}
       </> : (side === 'user' && creating) ? <section className="consult-compose">
         <div className="consult-compose-heading"><h1>New Request</h1><p>Tell us what you need help with.</p></div>
         <form className="state-card consult-request-form" onSubmit={createRequest}>

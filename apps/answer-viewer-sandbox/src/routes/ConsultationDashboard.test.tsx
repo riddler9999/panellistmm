@@ -40,7 +40,7 @@ describe('review conversation UI',()=>{
   await user.click(await screen.findByText('Test request'));
   const articles=screen.getAllByRole('article');expect(articles[0]).toHaveTextContent('Original question');
   expect(articles[1]).toHaveTextContent('Proposed response');
-  await user.click(screen.getByRole('button',{name:'Approve'}));
+  await user.click(screen.getByRole('button',{name:'Approve & Send'}));
   expect(await screen.findByRole('button',{name:'Approved ✓'})).toBeDisabled();
   expect(screen.queryByRole('button',{name:'Edit'})).not.toBeInTheDocument();
   const write=fetchMock.mock.calls.find(call=>call[0]==='/api/consultation-approve');expect(write).toBeDefined();
