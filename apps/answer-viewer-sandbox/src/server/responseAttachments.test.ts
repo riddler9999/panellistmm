@@ -21,6 +21,11 @@ describe('private response attachment validation',()=>{
   await expect(validateAttachment('form.xlsx',Buffer.from(zipSync({...entries,'xl/vbaProject.bin':strToU8('macro')})).toString('base64'))).rejects.toThrow();
   await expect(validateAttachment('form.xlsx',Buffer.from(zipSync({...entries,'xl/bomb.xml':new Uint8Array(21*1024*1024)})).toString('base64'))).rejects.toThrow();
  });
+ it('accepts a macro-free OOXML Word document',async()=>{
+  const entries={'[Content_Types].xml':strToU8('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'),'word/document.xml':strToU8('<w:document/>'),'_rels/.rels':strToU8('<Relationships/>')};
+  expect((await validateAttachment('revised.docx',Buffer.from(zipSync(entries)).toString('base64'))).mime).toContain('wordprocessingml');
+  await expect(validateAttachment('revised.docx',Buffer.from(zipSync({...entries,'word/vbaProject.bin':strToU8('macro')})).toString('base64'))).rejects.toThrow();
+ });
  it('rejects traversal names and more than five files',async()=>{
   await expect(validateAttachment('../file.pdf',Buffer.from('%PDF-1.7\n%%EOF').toString('base64'))).rejects.toThrow();
   await expect(selectAttachments('A',Array(6).fill('x'))).rejects.toThrow();
