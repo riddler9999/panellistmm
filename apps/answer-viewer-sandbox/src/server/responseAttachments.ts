@@ -31,6 +31,16 @@ export async function validateAttachment(name:unknown,base64:unknown):Promise<{n
   const types=files['[Content_Types].xml'];
   if(!types||!files['xl/workbook.xml']||!files['_rels/.rels']||!strFromU8(types).includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml')||Object.keys(files).some(path=>/vbaProject|externalLinks|embeddings/i.test(path)))throw new Error('invalid_file');
   mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+ }else if(/\.docx$/i.test(name)) {
+  let size=0, count=0;
+  const files=unzipSync(bytes,{filter:entry=>{
+   size+=entry.originalSize;count++;
+   if(size>20*1024*1024||count>1000||/(^|\/)\.\.(\/|$)/.test(entry.name))throw new Error('invalid_file');
+   return true;
+  }});
+  const types=files['[Content_Types].xml'];
+  if(!types||!files['word/document.xml']||!files['_rels/.rels']||!strFromU8(types).includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml')||Object.keys(files).some(path=>/vbaProject|externalLinks|embeddings/i.test(path)))throw new Error('invalid_file');
+  mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
  }else if(/\.pdf$/i.test(name)) {
   if(!bytes.subarray(0,5).equals(Buffer.from('%PDF-'))||!bytes.subarray(-1024).includes(Buffer.from('%%EOF')))throw new Error('invalid_file');
   mime='application/pdf';
