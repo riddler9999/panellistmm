@@ -4,17 +4,7 @@ import { previewKey, salesSession } from "@/lib/sales/session";
 import { categories, pageSize, type Entry, type EntryInput, type Search } from "./types";
 import { supabaseKnowledge } from "./supabase";
 
-function httpsOrigin(value: string | undefined) {
-  try {
-    const url = new URL(value ?? "");
-    if (url.protocol === "https:" && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash) {
-      return url.origin;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
+import { httpsOrigin, pocketHrAdmin, pocketHrCookie, pocketHrSettings } from "./pocket-hr";
 
 type Access =
   | { mode: "preview"; sessionId: string }
@@ -29,32 +19,16 @@ export async function knowledgeAccess(): Promise<Access> {
     return session.role === "agent" ? { mode: "preview", sessionId: session.id } : { status: 403 };
   }
 
-  const pocketHrOrigin = httpsOrigin(process.env.HR_KB_POCKET_HR_ORIGIN);
-  const requestOrigin = httpsOrigin(process.env.HR_KB_DASHBOARD_ORIGIN);
+  const settings = pocketHrSettings();
   const origin = httpsOrigin(process.env.SUPABASE_URL);
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (process.env.HR_KB_MODE !== "supabase" || !pocketHrOrigin || !requestOrigin || !origin || !key) {
-    return { status: 503 };
-  }
-
-  const token = (await cookies()).get("pocket_hr_session")?.value;
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return { status: 401 };
-  try {
-    const response = await fetch(pocketHrOrigin + "/api/pocket-hr-session", {
-      headers: { cookie: "pocket_hr_session=" + token },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (response.status === 401 || response.status === 403) return { status: response.status };
-    if (!response.ok) return { status: 503 };
-    const principal = await response.json();
-    return principal?.role === "Admin"
-      ? { mode: "supabase", origin, key, geminiKey: process.env.GEMINI_API_KEY, requestOrigin }
-      : { status: 403 };
-  } catch {
-    return { status: 503 };
-  }
+  if (!settings) return { status: 503 };
+  const token = (await cookies()).get(pocketHrCookie)?.value;
+  if (!token) return { status: 401 };
+  const status = await pocketHrAdmin(settings.origin, token);
+  if (status !== 200) return { status };
+  if (!origin || !key) return { status: 503 };
+  return { mode: "supabase", origin, key, geminiKey: process.env.GEMINI_API_KEY, requestOrigin: settings.dashboard };
 }
 
 export function knowledgeStore(access: Exclude<Access, { status: number }>) {

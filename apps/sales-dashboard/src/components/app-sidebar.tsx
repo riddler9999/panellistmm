@@ -33,9 +33,13 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-export function AppSidebar({ sales = false }: { sales?: boolean }) {
+export function AppSidebar({ sales = false, knowledgeOnly = false }: { sales?: boolean; knowledgeOnly?: boolean }) {
   const pathname = usePathname();
   const { config } = useThemeConfig();
+
+  const groups = !sales ? navGroups : knowledgeOnly
+    ? [{ label: "Workspace", items: salesNav[0].items.filter(item => item.url === "/sales/knowledge") }]
+    : salesNav;
 
   return (
     <Sidebar
@@ -44,18 +48,18 @@ export function AppSidebar({ sales = false }: { sales?: boolean }) {
     >
       <SidebarHeader>
         {sales ? (
-          <Link href="/sales" className="flex items-center gap-3 rounded-lg p-2">
+          <Link href={knowledgeOnly ? "/sales/knowledge" : "/sales"} className="flex items-center gap-3 rounded-lg p-2">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-800 font-semibold text-white">P</span>
             <span className="group-data-[collapsible=icon]:hidden">
               <span className="block text-sm font-semibold">Panellist</span>
-              <span className="block text-xs text-muted-foreground">Sale Agent</span>
+              <span className="block text-xs text-muted-foreground">{knowledgeOnly ? "Dashboard" : "Sale Agent"}</span>
             </span>
           </Link>
         ) : <TeamSwitcher />}
       </SidebarHeader>
 
       <SidebarContent className="overscroll-contain">
-        {(sales ? salesNav : navGroups).map((group) => (
+        {groups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarMenu>
@@ -69,7 +73,8 @@ export function AppSidebar({ sales = false }: { sales?: boolean }) {
 
       <SidebarFooter>
         {sales ? (
-          <form method="post" action="/api/sales/sign-out" className="group-data-[collapsible=icon]:hidden">
+          <form method="post" action={knowledgeOnly ? "/api/sales/pocket-hr" : "/api/sales/sign-out"} className="group-data-[collapsible=icon]:hidden">
+            {knowledgeOnly && <input type="hidden" name="action" value="sign-out" />}
             <button className="w-full rounded-md p-2 text-left text-sm hover:bg-sidebar-accent">Sign out</button>
           </form>
         ) : <NavUser />}

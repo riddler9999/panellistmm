@@ -15,11 +15,11 @@ export default async function KnowledgePage({ searchParams }: {
 }) {
   const access = await knowledgeAccess();
   if ("status" in access) {
-    if (access.status === 401 && process.env.SALES_PREVIEW === "1") redirect("/sales/sign-in");
+    if (access.status === 401) redirect("/sales/sign-in");
     if (access.status === 403) forbidden();
     return <div className="space-y-3">
       <PageHeader title="Knowledge Base" />
-      <p role="status">{access.status === 401 ? "Sign in with your Pocket HR Admin account to continue." : "Knowledge Base connection is unavailable."}</p>
+      <p role="status">Knowledge Base connection is unavailable.</p>
     </div>;
   }
 
