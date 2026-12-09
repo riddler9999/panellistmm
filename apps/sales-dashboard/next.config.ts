@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  experimental: { authInterrupts: true },
   images: {
     remotePatterns: [
       // DiceBear — algorithmically generated, MIT-licensed avatars & shapes

@@ -12,6 +12,7 @@ import {
   IconCreditCard,
 } from "@tabler/icons-react";
 
+import { salesNav } from "@/config/sales-nav";
 import { navGroups } from "@/config/nav";
 import { currentUser, recentActivity } from "@/data";
 import { useIsMac } from "@/hooks/use-platform";
@@ -66,8 +67,9 @@ function useBreadcrumb() {
   );
 }
 
-export function AppHeader() {
-  const crumbs = useBreadcrumb();
+export function AppHeader({ sales = false }: { sales?: boolean }) {
+  const segments = useBreadcrumb();
+  const crumbs = sales ? ["Sales workspace", salesNav[0].items.find(({ url }) => url === "/sales/" + segments[1]?.toLowerCase())?.title ?? "Overview"] : segments;
   const router = useRouter();
   const isMac = useIsMac();
   const [open, setOpen] = React.useState(false);
@@ -95,6 +97,7 @@ export function AppHeader() {
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <SidebarTrigger className="-ml-1" />
       <div className="mr-1 h-5 w-px shrink-0 self-center bg-border" />
+      {sales && <span className="truncate text-sm font-medium sm:hidden">Panellist</span>}
       <Breadcrumb className="hidden sm:block">
         <BreadcrumbList>
           {crumbs.map((c, i) => (
@@ -119,6 +122,7 @@ export function AppHeader() {
           variant="outline"
           className="hidden h-9 w-56 justify-start gap-2 px-3 text-muted-foreground md:flex"
           onClick={() => setOpen(true)}
+          aria-label="Search navigation"
         >
           <IconSearch className="size-4" />
           <span className="text-sm">Search…</span>
@@ -133,22 +137,27 @@ export function AppHeader() {
           size="icon"
           className="rounded-full md:hidden"
           onClick={() => setOpen(true)}
+          aria-label="Search navigation"
         >
           <IconSearch className="size-5" />
         </Button>
 
-        <NotificationsMenu />
+        {!sales && <NotificationsMenu />}
         <ThemeToggle />
-        <CustomizerButton />
-        <div className="mx-1 h-6 w-px shrink-0 self-center bg-border" />
-        <UserMenu />
+        {sales ? <Badge variant="outline" className="ml-2">Test data</Badge> : (
+          <>
+            <CustomizerButton />
+            <div className="mx-1 h-6 w-px shrink-0 self-center bg-border" />
+            <UserMenu />
+          </>
+        )}
       </div>
 
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput placeholder="Type a command or search…" />
         <CommandList>
           <CommandEmpty>No results found.</CommandEmpty>
-          {navGroups.map((group) => (
+          {(sales ? salesNav : navGroups).map((group) => (
             <CommandGroup key={group.label} heading={group.label}>
               {group.items.flatMap((item) => {
                 if (item.items?.length) {

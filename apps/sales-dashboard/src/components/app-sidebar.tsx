@@ -6,6 +6,7 @@ import { IconChevronRight } from "@tabler/icons-react";
 
 import { cn } from "@/lib/utils";
 import { navGroups, type NavItem } from "@/config/nav";
+import { salesNav } from "@/config/sales-nav";
 import { TeamSwitcher } from "@/components/team-switcher";
 import { NavUser } from "@/components/nav-user";
 import { useThemeConfig } from "@/components/theme-customizer";
@@ -32,7 +33,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-export function AppSidebar() {
+export function AppSidebar({ sales = false }: { sales?: boolean }) {
   const pathname = usePathname();
   const { config } = useThemeConfig();
 
@@ -42,11 +43,19 @@ export function AppSidebar() {
       variant={config.sidebarVariant}
     >
       <SidebarHeader>
-        <TeamSwitcher />
+        {sales ? (
+          <Link href="/sales" className="flex items-center gap-3 rounded-lg p-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-800 font-semibold text-white">P</span>
+            <span className="group-data-[collapsible=icon]:hidden">
+              <span className="block text-sm font-semibold">Panellist</span>
+              <span className="block text-xs text-muted-foreground">Sale Agent</span>
+            </span>
+          </Link>
+        ) : <TeamSwitcher />}
       </SidebarHeader>
 
       <SidebarContent className="overscroll-contain">
-        {navGroups.map((group) => (
+        {(sales ? salesNav : navGroups).map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarMenu>
@@ -59,7 +68,11 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        <NavUser />
+        {sales ? (
+          <form method="post" action="/api/sales/sign-out" className="group-data-[collapsible=icon]:hidden">
+            <button className="w-full rounded-md p-2 text-left text-sm hover:bg-sidebar-accent">Sign out</button>
+          </form>
+        ) : <NavUser />}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
@@ -124,7 +137,7 @@ function NavEntry({ item, pathname }: { item: NavItem; pathname: string }) {
   // Flat link item.
   const active =
     pathname === item.url ||
-    (item.url !== "/dashboard" && !!item.url && pathname.startsWith(item.url));
+    (item.url !== "/dashboard" && item.url !== "/sales" && !!item.url && pathname.startsWith(item.url + "/"));
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={active} tooltip={item.title}>

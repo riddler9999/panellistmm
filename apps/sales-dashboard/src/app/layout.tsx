@@ -17,11 +17,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "OrbynAdmin",
-    template: "%s · OrbynAdmin",
+    default: "Panellist",
+    template: "%s · Panellist",
   },
   description:
-    "A polished admin & SaaS dashboard template built with Next.js, Tailwind and shadcn/ui.",
+    "Panellist Sale Agent workspace.",
 };
 
 export default function RootLayout({
