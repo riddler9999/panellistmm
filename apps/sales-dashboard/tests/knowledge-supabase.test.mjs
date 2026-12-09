@@ -23,6 +23,51 @@ test("Invalid embedding cannot write a knowledge row", async () => {
   assert.equal(await store.remove("9223372036854775808"), false);
 });
 
+test("OpenRouter indexes documents using the existing Gemini search model", async () => {
+  const openRouterKey = "local-test-openrouter";
+  const writes = [];
+  const store = supabaseKnowledge({ ...config, openRouterKey }, async (url, options) => {
+    const endpoint = new URL(url);
+    if (endpoint.hostname === "openrouter.ai") {
+      assert.equal(endpoint.pathname, "/api/v1/embeddings");
+      assert.equal(options.headers.Authorization, "Bearer " + openRouterKey);
+      assert.deepEqual(JSON.parse(options.body), {
+        model: "google/gemini-embedding-001", input: input.text, dimensions: 1536,
+        encoding_format: "float", input_type: "search_document",
+      });
+      return Response.json({
+        model: "google/gemini-embedding-001",
+        data: [{ index: 0, embedding: [3, 4, ...Array(1534).fill(0)] }],
+      });
+    }
+    assert.equal(endpoint.origin, config.origin);
+    if (options.method === "GET") return Response.json([]);
+    assert.equal(options.method, "POST");
+    writes.push(JSON.parse(options.body));
+    return Response.json([{ id: "1" }]);
+  });
+  await store.add(input);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].embedding_version, "gemini-embedding-001");
+  const vector = JSON.parse(writes[0].embedding);
+  assert.equal(vector.length, 1536);
+  assert.deepEqual(vector.slice(0, 3), [0.6, 0.8, 0]);
+});
+
+test("OpenRouter rejects embeddings returned by a different model", async () => {
+  const store = supabaseKnowledge({ ...config, geminiKey: undefined, openRouterKey: "local-test-openrouter" }, async (url, options) => {
+    if (String(url).startsWith("https://openrouter.ai/")) {
+      return Response.json({
+        model: "other/embedding-model",
+        data: [{ index: 0, embedding: Array(1536).fill(1) }],
+      });
+    }
+    assert.equal(options.method, "GET");
+    return Response.json([]);
+  });
+  await assert.rejects(store.add(input), { message: "kb_embedding_unavailable" });
+});
+
 test("PostgREST permanently deletes only the selected knowledge row", { skip: !origin }, async () => {
   let embeds = 0;
   const transport = async (url, options) => {

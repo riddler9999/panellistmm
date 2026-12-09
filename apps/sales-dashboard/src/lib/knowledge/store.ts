@@ -8,7 +8,7 @@ import { httpsOrigin, pocketHrAdmin, pocketHrCookie, pocketHrSettings } from "./
 
 type Access =
   | { mode: "preview"; sessionId: string }
-  | { mode: "supabase"; origin: string; key: string; geminiKey?: string; requestOrigin: string }
+  | { mode: "supabase"; origin: string; key: string; geminiKey?: string; openRouterKey?: string; requestOrigin: string }
   | { status: 401 | 403 | 503 };
 
 export async function knowledgeAccess(): Promise<Access> {
@@ -28,7 +28,10 @@ export async function knowledgeAccess(): Promise<Access> {
   const status = await pocketHrAdmin(settings.origin, token);
   if (status !== 200) return { status };
   if (!origin || !key) return { status: 503 };
-  return { mode: "supabase", origin, key, geminiKey: process.env.GEMINI_API_KEY, requestOrigin: settings.dashboard };
+  return {
+    mode: "supabase", origin, key, requestOrigin: settings.dashboard,
+    openRouterKey: process.env.OPENROUTER_API_KEY, geminiKey: process.env.GEMINI_API_KEY,
+  };
 }
 
 export function knowledgeStore(access: Exclude<Access, { status: number }>) {
