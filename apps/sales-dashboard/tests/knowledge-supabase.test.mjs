@@ -23,10 +23,27 @@ test("Invalid embedding cannot write a knowledge row", async () => {
   assert.equal(await store.remove("9223372036854775808"), false);
 });
 
+test("Gemini is the default even when an OpenRouter key is present", async () => {
+  const calls = [];
+  const store = supabaseKnowledge({ ...config, openRouterKey: "local-test-openrouter" }, async (url, options) => {
+    const endpoint = new URL(url);
+    calls.push(endpoint.hostname);
+    if (endpoint.hostname === "generativelanguage.googleapis.com") {
+      assert.equal(options.headers["x-goog-api-key"], config.geminiKey);
+      return geminiResponse(Array(1536).fill(1));
+    }
+    assert.equal(endpoint.origin, config.origin);
+    return Response.json(options.method === "POST" ? [{ id: "1" }] : []);
+  });
+  await store.add(input);
+  const db = new URL(config.origin).hostname;
+  assert.deepEqual(calls, [db, "generativelanguage.googleapis.com", db]);
+});
+
 test("OpenRouter indexes documents using the existing Gemini search model", async () => {
   const openRouterKey = "local-test-openrouter";
   const writes = [];
-  const store = supabaseKnowledge({ ...config, openRouterKey }, async (url, options) => {
+  const store = supabaseKnowledge({ ...config, embeddingProvider: "openrouter", openRouterKey }, async (url, options) => {
     const endpoint = new URL(url);
     if (endpoint.hostname === "openrouter.ai") {
       assert.equal(endpoint.pathname, "/api/v1/embeddings");
@@ -55,7 +72,7 @@ test("OpenRouter indexes documents using the existing Gemini search model", asyn
 });
 
 test("OpenRouter rejects embeddings returned by a different model", async () => {
-  const store = supabaseKnowledge({ ...config, geminiKey: undefined, openRouterKey: "local-test-openrouter" }, async (url, options) => {
+  const store = supabaseKnowledge({ ...config, embeddingProvider: "openrouter", geminiKey: undefined, openRouterKey: "local-test-openrouter" }, async (url, options) => {
     if (String(url).startsWith("https://openrouter.ai/")) {
       return Response.json({
         model: "other/embedding-model",

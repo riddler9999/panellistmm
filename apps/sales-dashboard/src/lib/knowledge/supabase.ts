@@ -5,7 +5,7 @@ const model = "gemini-embedding-001";
 const dimensions = 1536;
 const projection = "id::text,title,chunk_text,category,language,answer_text";
 type Row = { id: string; title: string | null; chunk_text: string; category: string | null; language: string | null; answer_text?: string | null };
-type Config = { origin: string; key: string; geminiKey?: string; openRouterKey?: string };
+type Config = { origin: string; key: string; geminiKey?: string; openRouterKey?: string; embeddingProvider?: string };
 type Document = Omit<EntryInput, "target"> & { category: string };
 
 function entry(row: Row): Entry {
@@ -45,15 +45,15 @@ export function supabaseKnowledge(config: Config, send = fetch) {
   }
 
   async function embed(text: string) {
-    const openRouterKey = config.openRouterKey;
-    const key = openRouterKey || config.geminiKey;
+    const useOpenRouter = config.embeddingProvider === "openrouter";
+    const key = useOpenRouter ? config.openRouterKey : config.geminiKey;
     if (!key) throw new Error("kb_embedding_unavailable");
     try {
-      const url = openRouterKey ? "https://openrouter.ai/api/v1/embeddings"
+      const url = useOpenRouter ? "https://openrouter.ai/api/v1/embeddings"
         : `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent`;
-      const credentials: Record<string, string> = openRouterKey ? { Authorization: "Bearer " + key }
+      const credentials: Record<string, string> = useOpenRouter ? { Authorization: "Bearer " + key }
         : { "x-goog-api-key": key };
-      const body = openRouterKey ? {
+      const body = useOpenRouter ? {
         model: "google/" + model, input: text, dimensions, encoding_format: "float", input_type: "search_document",
       } : {
         model: "models/" + model,
@@ -71,11 +71,11 @@ export function supabaseKnowledge(config: Config, send = fetch) {
       });
       if (!response.ok) throw new Error("embed_failed");
       const result = await response.json();
-      if (openRouterKey && (result.model !== "google/" + model && result.model !== model ||
+      if (useOpenRouter && (result.model !== "google/" + model && result.model !== model ||
           !Array.isArray(result.data) || result.data.length !== 1 || result.data[0]?.index !== 0)) {
         throw new Error("invalid_embedding");
       }
-      const values: unknown = openRouterKey ? result.data[0].embedding : result.embedding?.values;
+      const values: unknown = useOpenRouter ? result.data[0].embedding : result.embedding?.values;
       if (!Array.isArray(values) || values.length !== dimensions ||
           values.some(value => typeof value !== "number" || !Number.isFinite(value))) throw new Error("invalid_embedding");
       const norm = Math.hypot(...values);
