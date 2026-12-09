@@ -217,3 +217,54 @@ test("Rejected orders cannot activate", async () => inBrowser(async page => {
     headers: { origin }, form: { password: "test-secret-value" },
   })).status(), 409);
 }));
+
+test("Knowledge admins can add, find and remove an entry without exposing it to other sessions", async () => inBrowser(async page => {
+  const make = (action, data = {}) => ({ headers: { origin }, form: { action, ...data } });
+  const endpoint = "/api/sales/knowledge";
+  assert.equal((await page.request.post(endpoint, make("add"))).status(), 401);
+  await openWorkspace(page);
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await page.getByRole("link", { name: "Knowledge Base" }).click();
+  await page.getByRole("heading", { name: "Knowledge Base" }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.getByText("Add knowledge", { exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Leave workflow");
+  await page.getByLabel("Agent category").first().selectOption("sop");
+  await page.getByLabel("Language", { exact: true }).selectOption("en");
+  await page.getByLabel("Knowledge text").fill("Record approval before updating the leave register.");
+  await page.getByRole("button", { name: "Add entry" }).click();
+  await page.getByText("Knowledge entry added.").waitFor();
+  await page.getByText("Leave workflow", { exact: true }).waitFor();
+  await page.getByLabel("Search by title").fill("Leave");
+  await page.getByLabel("Agent category").last().selectOption("sop");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.waitForURL("**/sales/knowledge?q=Leave&target=sop");
+  await page.getByText("Leave workflow", { exact: true }).click();
+  await page.getByText("Record approval before updating the leave register.").waitFor();
+  await page.getByRole("button", { name: "Delete entry" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  assert.equal(await page.getByRole("button", { name: "Confirm delete" }).count(), 0);
+  await inBrowser(async other => {
+    await openWorkspace(other);
+    await other.goto("/sales/knowledge");
+    await other.getByText("No knowledge entries found.").waitFor();
+  });
+  await page.getByRole("button", { name: "Delete entry" }).click();
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+  await page.getByText("No knowledge entries found.").waitFor();
+  await page.reload();
+  await page.getByText("No knowledge entries found.").waitFor();
+  assert.equal((await page.request.post(endpoint, make("add", { target: "unknown" }))).status(), 400);
+  assert.equal((await page.request.post(endpoint, { headers: { origin: "https://outside.invalid" }, form: { action: "delete" } })).status(), 403);
+  assert.equal((await page.request.post(endpoint, make("delete", { id: "1" }))).status(), 400);
+}, true));
+
+test("Restricted viewers cannot read or change knowledge", async () => inBrowser(async page => {
+  await page.goto("/sales/sign-in");
+  await page.getByRole("button", { name: "Test restricted access" }).click();
+  const response = await page.goto("/sales/knowledge");
+  assert.equal(response?.status(), 403);
+  assert.equal((await page.request.post("/api/sales/knowledge", {
+    headers: { origin }, form: { action: "delete", id: "1", confirm: "1" },
+  })).status(), 403);
+}));

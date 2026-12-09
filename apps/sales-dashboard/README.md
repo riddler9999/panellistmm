@@ -26,7 +26,7 @@ CHROMIUM_PATH=/usr/bin/chromium node --test tests/sales-preview.test.mjs
 
 ## Live data နဲ့ workflow စစ်ဆေးချက်
 
-- Supabase `apnvkmwcmwpkkifzmdfc` schema ဖတ်ရန် ချိတ်ထားသော accounts များကို connector က ခွင့်မပြုပါ။ Sales role ကို စစ်မည့် identity mapping၊ customer/conversation message history၊ order/payment join၊ private slip download နဲ့ activation status ကို ဖတ်နိုင်သည့် source လိုပါတယ်။
+- Sales Dashboard ရဲ့ live records အတွက် canonical schema mapping ကို အတည်ပြုရန် ကျန်ပါတယ်။ Sales role ကို စစ်မည့် identity mapping၊ customer/conversation message history၊ order/payment join၊ private slip download နဲ့ activation status ကို ဖတ်နိုင်သည့် source လိုပါတယ်။
 - Published Panellist Sale Agent `C6bpfRDvLGaKpHce` က MMQR `AKXCeBd2hGnDIz9J`၊ receipt review `kfnyIUBJUrx4h3RR` နဲ့ activation `YAHPLI1h3Gtlb46Q` ကို သုံးပါတယ်။ သုံးခုလုံးမှာ **Execute Workflow Trigger** ပါပါတယ်။ Dashboard က သုံးနိုင်တဲ့ authenticated invocation၊ idempotency key နဲ့ async completion record ကို အတည်ပြုရန် ကျန်ပါတယ်။
 - MMQR က `customer_chat_id` ယူပြီး `mmqr_sent` သို့မဟုတ် `invalid_customer_chat_id` ပြန်ပေးပါတယ်။ Receipt review က `customer_chat_id`၊ `photo_file_id`၊ `product_title`၊ `amount_mmk` ယူပြီး `payment_confirmed`၊ `payment_not_confirmed` သို့မဟုတ် `not_configured` ပြန်ပေးပါတယ်။ Activation က `customer_chat_id`၊ `customer_name`၊ `customer_email`၊ `product_title` ယူပြီး `account_ready`၊ `account_pending` သို့မဟုတ် `not_configured` ပြန်ပေးပါတယ်။ Preview က ဒီ status တွေရဲ့ အဓိပ္ပာယ်အတိုင်း test state ပြောင်းပါတယ်။
 - n8n မှာ `panellist_v2_orders`၊ `panellist_v2_payments` နဲ့ `panellist_v2_payment_events` တို့ရဲ့ schema metadata ကို တွေ့ပါတယ်။ Order/payment ကို `order_ref` နဲ့ တွဲနိုင်ပြီး payments မှာ `slip_file_id` ပါပါတယ်။ Sale Agent V2 က unpublished ဖြစ်ပါတယ်။ `panellist_sale_account_handoffs` မှာ `request_ref`၊ `customer_chat_id`၊ `slip_file_id` နဲ့ `status` ပါပြီး Telegram handoff workflow က inactive draft ဖြစ်ပါတယ်။ လက်ရှိ published agent ကို ကိုယ်စားပြုသည့် canonical records နဲ့ join mapping အဖြစ် အတည်ပြုရန် ကျန်ပါတယ်။
@@ -37,3 +37,12 @@ CHROMIUM_PATH=/usr/bin/chromium node --test tests/sales-preview.test.mjs
 - **Chat** မှာ conversation တစ်ခုစီကို pause/resume လုပ်နိုင်ပါတယ်။ Admin reply က preview thread ထဲမှာ မှတ်တမ်းတက်ပြီး test agent ကို အလိုအလျောက် pause လုပ်ပါတယ်။
 - **Orders** မှာ screenshot ကို နှိပ်သည့်အခါမှ load လုပ်ပါတယ်။ Approve/Reject ကို တစ်ကြိမ်သာ အတည်ပြုနိုင်ပါတယ်။ ငွေလွှဲ approved ဖြစ်ပြီး email ရှိရင် activation queue ထဲ ပေါ်ပါတယ်။
 - **Account Activation** မှာ customer email၊ test password နဲ့ Done ကို သုံးနိုင်ပါတယ်။ Preview က password ကို validate လုပ်ပြီး စွန့်ပစ်ကာ test completion status ကိုသာ သိမ်းပါတယ်။ Live activation အတွက် account provisioning နဲ့ credential delivery interface လိုပါတယ်။
+
+## HR Knowledge Base
+
+`/sales/knowledge` မှာ title နဲ့ရှာတာ၊ artifact category အလိုက်ကြည့်တာ၊ entry အသစ်ထည့်တာ၊ ရှာဖွေမှုထဲက ဖယ်တာတွေ လုပ်နိုင်ပါတယ်။ Delete ကို အတည်ပြုရင် row ကို `is_active = false` လုပ်ပါတယ်။ `public.match_hr_kb_filtered` က inactive နဲ့ superseded entries တွေကို ချန်ထားတာကို live Supabase မှာ read-only စစ်ထားပါတယ်။
+
+- Panellist Supabase ရဲ့ HR project ref က `apnvkmwcmfpkkifzmdfc` ပါ။ Published Agent လေးခုက `public.hr_kb` ကို ဖတ်ပါတယ်။ HR Consultant က categories အားလုံးရှာပြီး SOP၊ Organization Chart နဲ့ HR Form က သက်ဆိုင်ရာ artifact category နဲ့ `contextnote` ကိုသုံးကာ query language ကို ranking မှာ ဦးစားပေးပါတယ်။
+- `SALES_PREVIEW=1` မှာ signed test session အလိုက် သီးခြား SQLite rows သာ ဖတ်/ရေးပါတယ်။ Preview က Supabase နဲ့ Gemini ကို မခေါ်ပါ။
+- Supabase mode အတွက် server မှာ `HR_KB_MODE=supabase`၊ `SUPABASE_URL`၊ `SUPABASE_SERVICE_ROLE_KEY`၊ `GEMINI_API_KEY`၊ `HR_KB_POCKET_HR_ORIGIN` နဲ့ `HR_KB_DASHBOARD_ORIGIN` သတ်မှတ်ရပါမယ်။ Dashboard ရဲ့ public host က ရှိပြီးသား Pocket HR session cookie ရရှိရပါမယ်။ Trusted Pocket HR `/api/pocket-hr-session` က request တစ်ခုစီရဲ့ role ကို `Admin` လို့ အတည်ပြုပေးမှ ဖတ်/ရေးခွင့် ရပါမယ်။ Service key နဲ့ Gemini key ကို server မှာပဲ ထားပါ။
+- Entry အသစ်အတွက် `gemini-embedding-001` 1536-dimensional document embedding တည်ဆောက်ပြီးမှ row ထည့်ပါတယ်။ Live schema၊ grants နဲ့ retrieval ကို read-only စစ်ထားပါတယ်။ Dashboard production hosting၊ Pocket HR session cookie routing၊ Gemini runtime key နဲ့ live write verification ကျန်ပါတယ်။

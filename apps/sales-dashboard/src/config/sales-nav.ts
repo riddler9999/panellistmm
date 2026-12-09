@@ -1,4 +1,4 @@
-import { IconLayoutDashboard, IconMessages, IconListDetails, IconShoppingBag, IconUserCheck } from "@tabler/icons-react";
+import { IconBook, IconLayoutDashboard, IconMessages, IconListDetails, IconShoppingBag, IconUserCheck } from "@tabler/icons-react";
 
 import type { NavGroup } from "@/config/nav";
 export const salesNav: NavGroup[] = [{ label: "Sales workspace", items: [
@@ -7,4 +7,5 @@ export const salesNav: NavGroup[] = [{ label: "Sales workspace", items: [
   { title: "Orders", url: "/sales/orders", icon: IconShoppingBag },
   { title: "Services", url: "/sales/services", icon: IconListDetails },
   { title: "Account Activation", url: "/sales/activation", icon: IconUserCheck },
+  { title: "Knowledge Base", url: "/sales/knowledge", icon: IconBook },
 ] }];

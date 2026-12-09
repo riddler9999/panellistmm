@@ -47,7 +47,7 @@ type WorkflowResult = { status: string; failed: boolean };
 
 let database: DatabaseSync | undefined;
 
-function db() {
+export function previewDatabase() {
   if (!database) {
     database = new DatabaseSync(process.env.SALES_PREVIEW_DB || "/tmp/panellist-sales-preview.sqlite");
     database.exec(`
@@ -66,6 +66,13 @@ function db() {
         body TEXT NOT NULL, created_at TEXT NOT NULL,
         PRIMARY KEY (session_id, order_id, request_id)
       );
+      CREATE TABLE IF NOT EXISTS preview_knowledge (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL,
+        title TEXT NOT NULL, text TEXT NOT NULL, category TEXT NOT NULL, language TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        UNIQUE (session_id, title, text, category, language)
+      );
+      CREATE INDEX IF NOT EXISTS preview_knowledge_session ON preview_knowledge (session_id, id);
       CREATE TABLE IF NOT EXISTS preview_services (
         session_id TEXT NOT NULL, service_id TEXT NOT NULL, name TEXT NOT NULL,
         price INTEGER NOT NULL, description TEXT NOT NULL, reply_style TEXT NOT NULL,
@@ -78,10 +85,10 @@ function db() {
 
 export function getOrders(sessionId: string, scenario: Scenario) {
   if (scenario === "empty") return [];
-  const rows = db().prepare("SELECT order_id, operation, status FROM preview_operations WHERE session_id = ?")
+  const rows = previewDatabase().prepare("SELECT order_id, operation, status FROM preview_operations WHERE session_id = ?")
     .all(sessionId);
-  const chat = db().prepare("SELECT order_id, paused FROM preview_chat WHERE session_id = ?").all(sessionId);
-  const replies = db().prepare("SELECT order_id, body, created_at FROM preview_replies WHERE session_id = ? ORDER BY rowid").all(sessionId);
+  const chat = previewDatabase().prepare("SELECT order_id, paused FROM preview_chat WHERE session_id = ?").all(sessionId);
+  const replies = previewDatabase().prepare("SELECT order_id, body, created_at FROM preview_replies WHERE session_id = ? ORDER BY rowid").all(sessionId);
   return examples.map((order): Order => {
     const review = rows.find(row => row.order_id === order.id && row.operation === "review");
     const activation = rows.find(row => row.order_id === order.id && row.operation === "activate");
@@ -103,7 +110,7 @@ export function getOrders(sessionId: string, scenario: Scenario) {
 
 export function runPreviewWorkflow(sessionId: string, id: string, operation: Operation | "approve" | "reject" | "done") {
   const key = operation === "approve" || operation === "reject" ? "review" : operation;
-  const connection = db();
+  const connection = previewDatabase();
   connection.exec("BEGIN IMMEDIATE");
   try {
     const saved = connection.prepare(`
@@ -150,7 +157,7 @@ export function runPreviewWorkflow(sessionId: string, id: string, operation: Ope
 export type Service = { id: string; name: string; price: number; description: string; replyStyle: string };
 
 export function services(sessionId: string) {
-  return db().prepare(`
+  return previewDatabase().prepare(`
     SELECT service_id AS id, name, price, description, reply_style AS replyStyle
     FROM preview_services WHERE session_id = ? ORDER BY rowid DESC
   `).all(sessionId).map((row): Service => ({
@@ -165,13 +172,13 @@ export function services(sessionId: string) {
 export function saveService(sessionId: string, service: Service, create: boolean) {
   const fields = [service.name, service.price, service.description, service.replyStyle];
   if (create) {
-    db().prepare(`
+    previewDatabase().prepare(`
       INSERT INTO preview_services (name, price, description, reply_style, session_id, service_id)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
     `).run(...fields, sessionId, service.id);
     return true;
   }
-  return Number(db().prepare(`
+  return Number(previewDatabase().prepare(`
     UPDATE preview_services SET name = ?, price = ?, description = ?, reply_style = ?
     WHERE session_id = ? AND service_id = ?
   `).run(...fields, sessionId, service.id).changes) === 1;
@@ -179,7 +186,7 @@ export function saveService(sessionId: string, service: Service, create: boolean
 
 export function updateChat(sessionId: string, id: string, action: "pause" | "resume" | "reply", reply?: { id: string; text: string }) {
   if (!examples.some(order => order.id === id)) return false;
-  const connection = db();
+  const connection = previewDatabase();
   connection.exec("BEGIN IMMEDIATE");
   try {
     if (reply) {
