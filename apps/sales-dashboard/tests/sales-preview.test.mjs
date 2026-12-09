@@ -70,13 +70,13 @@ for (const mobile of [false, true]) {
 test("Anonymous and restricted sessions deny page, API, and slip access", async () => inBrowser(async page => {
   await page.goto("/sales/payments/PN-1042");
   await page.waitForURL("**/sales/sign-in");
-  for (const url of ["/api/sales", "/api/sales/slip/PN-1042"]) {
+  for (const url of ["/api/sales", "/api/sales/slip/PN-1042", "/api/sales/screenshot/PN-1042", "/api/sales/agent-catalogue"]) {
     assert.equal((await page.request.get(url)).status(), 401);
   }
   await page.getByRole("button", { name: "Test restricted access" }).click();
   await page.getByRole("heading", { name: "Sales access required" }).waitFor();
   assert.equal((await page.goto("/sales/payments/PN-1042"))?.status(), 403);
-  for (const url of ["/api/sales", "/api/sales/slip/PN-1042"]) {
+  for (const url of ["/api/sales", "/api/sales/slip/PN-1042", "/api/sales/screenshot/PN-1042", "/api/sales/agent-catalogue"]) {
     assert.equal((await page.request.get(url)).status(), 403);
   }
   assert.equal((await page.request.post("/api/sales/review/PN-1042", { headers: { origin } })).status(), 403);
@@ -84,7 +84,7 @@ test("Anonymous and restricted sessions deny page, API, and slip access", async 
 
 test("Empty records and search results render an empty state", async () => inBrowser(async page => {
   await openWorkspace(page);
-  await page.getByRole("link", { name: "Show empty workspace" }).click();
+  await page.goto("/sales?scenario=empty");
   await page.getByText("No sales records", { exact: true }).waitFor();
   await page.getByRole("link", { name: /Transfers to review 0/ }).waitFor();
   await page.goto("/sales/orders");
@@ -124,4 +124,96 @@ test("MMQR action uses a synthetic result", async () => inBrowser(async page => 
   await page.getByRole("button", { name: "Simulate MMQR send" }).click();
   await page.getByText("MMQR send simulated.").waitFor();
   await page.locator("dl").getByText("Awaiting transfer", { exact: true }).waitFor();
+}));
+
+test("Saving and editing services updates the test agent catalogue immediately", async () => inBrowser(async page => {
+  await openWorkspace(page);
+  await page.getByRole("link", { name: "Services" }).click();
+  await page.getByLabel("Service name").fill("Payroll setup");
+  await page.getByLabel("Price (MMK)").fill("75000");
+  await page.getByLabel("Service description").fill("Payroll onboarding for a small team.");
+  await page.getByLabel("Customer reply style").fill("Explain in Burmese with two short bullets.");
+  await page.getByRole("button", { name: "Save and activate" }).click();
+  await page.getByText("Active in test catalogue").waitFor();
+  const catalogue = async () => (await (await page.request.get("/api/sales/agent-catalogue")).json()).services;
+  const entries = await catalogue();
+  assert.match(entries[0].factKey, /^[a-f0-9-]{36}$/);
+  assert.deepEqual(entries, [{
+    factKey: entries[0].factKey, title: "Payroll setup", priceMMK: 75000, description: "Payroll onboarding for a small team.",
+    replyStyle: "Explain in Burmese with two short bullets.", isActive: true,
+  }]);
+  await page.getByRole("button", { name: /Payroll setup/ }).click();
+  await page.getByLabel("Price (MMK)").fill("80000");
+  await page.getByRole("button", { name: "Save and activate" }).click();
+  await page.getByText("Active in test catalogue").waitFor();
+  assert.equal((await catalogue())[0].priceMMK, 80000);
+  await page.getByRole("button", { name: "Add service" }).click();
+  assert.equal(await page.getByLabel("Service name").inputValue(), "");
+  await page.reload();
+  await page.getByRole("button", { name: /Payroll setup.*80,000 MMK/ }).waitFor();
+}));
+
+test("Chat pause, resume, and manual reply persist", async () => inBrowser(async page => {
+  await openWorkspace(page);
+  await page.goto("/sales/chat/PN-1042");
+  await page.getByRole("button", { name: "Pause Agent" }).click();
+  await page.getByText("Agent paused", { exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Resume Agent" }).click();
+  await page.getByText("Agent active", { exact: true }).waitFor();
+  await page.getByRole("textbox", { name: "Admin reply" }).fill("I will review this transfer.");
+  await page.getByRole("button", { name: "Send test reply" }).click();
+  await page.locator("ol").getByText("I will review this transfer.").waitFor();
+  await page.reload();
+  await page.getByText("Agent paused", { exact: true }).waitFor();
+  assert.equal(await page.locator("ol").getByText("I will review this transfer.").count(), 1);
+}));
+
+for (const mobile of [false, true]) {
+  test(`${mobile ? "Mobile" : "Desktop"} order approval and email activation`, async () => inBrowser(async page => {
+    await openWorkspace(page);
+    const proofRequests = [];
+    page.on("request", request => {
+      if (/\/api\/sales\/(screenshot|slip)\//.test(request.url())) proofRequests.push(request.url());
+    });
+    await page.goto("/sales/orders/PN-1042");
+    await page.getByRole("link", { name: "View Screenshot" }).waitFor();
+    assert.deepEqual(proofRequests, []);
+    const image = await page.request.get(await page.getByRole("link", { name: "View Screenshot" }).getAttribute("href"));
+    assert.equal(image.status(), 200);
+    assert.match(image.headers()["content-type"], /image\/png/);
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    const approved = page.getByRole("button", { name: "Approved", exact: true });
+    await approved.waitFor();
+    assert.ok(await approved.isDisabled());
+    assert.equal(await page.getByRole("button", { name: "Reject", exact: true }).count(), 0);
+    await page.reload();
+    await approved.waitFor();
+    const replay = await page.request.post("/api/sales/approve/PN-1042", { headers: { origin } });
+    assert.equal((await replay.json()).duplicate, true);
+    assert.equal((await page.request.post("/api/sales/reject/PN-1042", { headers: { origin } })).status(), 409);
+    await page.getByRole("link", { name: "View activation" }).click();
+    await page.getByText("may@example.test", { exact: true }).waitFor();
+    assert.equal((await page.request.post("/api/sales/done/PN-1042", {
+      headers: { origin }, form: { password: " " },
+    })).status(), 400);
+    await page.getByLabel("Test password").fill("test-secret-value");
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await page.getByText("Account ready", { exact: true }).waitFor();
+    assert.equal(await page.getByLabel("Test password").count(), 0);
+    const data = await (await page.request.get("/api/sales")).text();
+    assert.ok(!data.includes("test-secret-value"));
+  }, mobile));
+}
+
+test("Rejected orders cannot activate", async () => inBrowser(async page => {
+  await openWorkspace(page);
+  await page.goto("/sales/orders/PN-1041");
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  const declined = page.getByRole("button", { name: "Rejected", exact: true });
+  await declined.waitFor();
+  assert.ok(await declined.isDisabled());
+  assert.equal((await page.request.post("/api/sales/done/PN-1041", {
+    headers: { origin }, form: { password: "test-secret-value" },
+  })).status(), 409);
 }));
