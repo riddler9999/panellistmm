@@ -31,19 +31,14 @@ export async function pocketHrRequest(origin: string, endpoint: "login" | "sessi
   });
 }
 
-export async function pocketHrPrincipal(origin: string, token: string): Promise<
-  { status: 200; email: string } | { status: 401 | 403 | 503 }
-> {
-  if (!validSession.test(token)) return { status: 401 };
+export async function pocketHrAdmin(origin: string, token: string) {
+  if (!validSession.test(token)) return 401;
   try {
     const result = await pocketHrRequest(origin, "session", { headers: { cookie: pocketHrCookie + "=" + token } });
-    if (result.status === 401 || result.status === 403) return { status: result.status };
-    if (!result.ok) return { status: 503 };
-    const principal = await result.json();
-    if (principal?.role !== "Admin") return { status: 403 };
-    if (typeof principal.email !== "string") return { status: 503 };
-    return { status: 200, email: principal.email.trim().toLowerCase() };
+    if (result.status === 401 || result.status === 403) return result.status;
+    if (!result.ok) return 503;
+    return (await result.json())?.role === "Admin" ? 200 : 403;
   } catch {
-    return { status: 503 };
+    return 503;
   }
 }

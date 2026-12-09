@@ -2,8 +2,8 @@ export const dashboardCookie = "__Host-panellist-dashboard";
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const dashboardRole = "panellist_dashboard_role";
 
-type Config = { origin: string; serviceKey: string; publishableKey?: string };
-type User = { app_metadata?: Record<string, unknown> };
+type Config = { origin: string; serviceKey: string; publishableKey?: string; superadminEmail?: string };
+type User = { email?: unknown; app_metadata?: Record<string, unknown> };
 
 export function validEmail(email: string) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -14,6 +14,14 @@ export function validDashboardToken(token: unknown): token is string {
 }
 
 export function dashboardAccounts(config: Config, send = fetch) {
+  function trustedRole(user: User | undefined) {
+    const role = user?.app_metadata?.[dashboardRole];
+    if (role === "admin") return role;
+    if (role === "superadmin" && typeof user?.email === "string" &&
+        user.email.trim().toLowerCase() === config.superadminEmail) return role;
+    return null;
+  }
+
   async function service(path: string, body?: unknown) {
     return send(config.origin + path, {
       method: body === undefined ? "GET" : "POST",
@@ -41,19 +49,6 @@ export function dashboardAccounts(config: Config, send = fetch) {
   }
 
   return {
-    async ownsSuperadmin(id: string | undefined, email: string) {
-      if (!id || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) || !validEmail(email)) return false;
-      const query = new URLSearchParams({ select: "email", id: "eq." + id, role: "eq.Admin", disabled_at: "is.null", limit: "1" });
-      try {
-        const response = await service("/rest/v1/pocket_hr_accounts?" + query);
-        if (!response.ok) return false;
-        const accounts = await response.json();
-        return typeof accounts?.[0]?.email === "string" && accounts[0].email.trim().toLowerCase() === email;
-      } catch {
-        return false;
-      }
-    },
-
     async signIn(email: string, password: string) {
       try {
         const response = await session("token?grant_type=password", {
@@ -61,7 +56,7 @@ export function dashboardAccounts(config: Config, send = fetch) {
         });
         if (!response.ok) return { status: response.status === 400 || response.status === 401 ? 401 : 503 } as const;
         const result = await response.json() as { user?: User; access_token?: unknown; expires_in?: unknown };
-        if (result.user?.app_metadata?.[dashboardRole] !== "admin") return { status: 403 } as const;
+        if (!trustedRole(result.user)) return { status: 403 } as const;
         if (!validDashboardToken(result.access_token) || typeof result.expires_in !== "number" ||
             !Number.isSafeInteger(result.expires_in) || result.expires_in <= 0) return { status: 503 } as const;
         return { status: 200, token: result.access_token, maxAge: Math.min(result.expires_in, 3600) } as const;
@@ -70,16 +65,16 @@ export function dashboardAccounts(config: Config, send = fetch) {
       }
     },
 
-    async verify(token: string) {
-      if (!validDashboardToken(token)) return 401;
+    async verify(token: string): Promise<{ status: 200; superadmin: boolean } | { status: 401 | 403 | 503 }> {
+      if (!validDashboardToken(token)) return { status: 401 };
       try {
         const response = await session("user", { headers: { Authorization: "Bearer " + token } });
-        if (response.status === 401 || response.status === 403) return response.status;
-        if (!response.ok) return 503;
-        const user = await response.json() as User;
-        return user?.app_metadata?.[dashboardRole] === "admin" ? 200 : 403;
+        if (response.status === 401 || response.status === 403) return { status: response.status };
+        if (!response.ok) return { status: 503 };
+        const role = trustedRole(await response.json() as User);
+        return role ? { status: 200, superadmin: role === "superadmin" } : { status: 403 };
       } catch {
-        return 503;
+        return { status: 503 };
       }
     },
 

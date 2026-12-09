@@ -49,6 +49,6 @@ CHROMIUM_PATH=/usr/bin/chromium node --test tests/sales-preview.test.mjs
 
 ## Dashboard Admin accounts
 
-ရှိပြီးသား Pocket HR Admin account တစ်ခုကို `DASHBOARD_SUPERADMIN_ACCOUNT_ID` နဲ့ Dashboard Superadmin သတ်မှတ်ပါတယ်။ အဲဒီ account က လက်ရှိ Pocket HR passcode နဲ့ ဝင်ပြီး Knowledge Base ထိပ်က **Admin accounts** မှာ email နဲ့ အနည်းဆုံး 12 လုံးရှိ password ထည့်ကာ Dashboard Admin account ဖွင့်နိုင်ပါတယ်။
+Dashboard Superadmin က သီးသန့် email/password account နဲ့ ဝင်ပါတယ်။ Server က `DASHBOARD_SUPERADMIN_EMAIL` နဲ့ Supabase ရဲ့ server-managed role ကို စစ်ပါတယ်။ Superadmin က Knowledge Base ထိပ်က **Admin accounts** မှာ email နဲ့ အနည်းဆုံး 12 လုံးရှိ password ထည့်ကာ Dashboard Admin account ဖွင့်နိုင်ပါတယ်။
 
 Dashboard က ဖွင့်ပေးတဲ့ Admin တွေက **Sign in with email and password** နဲ့ ဝင်နိုင်ပြီး Knowledge Base ကို သုံးနိုင်ပါတယ်။ Admin account ဖွင့်ခွင့်ကို Superadmin account အတွက် server က စစ်ပါတယ်။ Account ဖွင့်တဲ့အခါ email အလိုအလျောက် ပို့ခြင်းမရှိပါ။ Live runtime မှာ `SUPABASE_PUBLISHABLE_KEY` နဲ့ ရှိပြီးသား server-side service key လိုပါတယ်။

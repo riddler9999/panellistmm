@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { pocketHrPrincipal, pocketHrCookie, pocketHrRequest, pocketHrSettings, validSession } from "@/lib/knowledge/pocket-hr";
+import { pocketHrAdmin, pocketHrCookie, pocketHrRequest, pocketHrSettings, validSession } from "@/lib/knowledge/pocket-hr";
 
 import { dashboardStorage } from "@/lib/dashboard/access";
 import { dashboardAccounts, dashboardCookie, validEmail } from "@/lib/dashboard/accounts";
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       .find(cookie => cookie.startsWith(pocketHrCookie + "="))?.split(";")[0].slice(pocketHrCookie.length + 1);
     if (!token || !validSession.test(token)) return error("unavailable");
 
-    const { status } = await pocketHrPrincipal(settings.origin, token);
+    const status = await pocketHrAdmin(settings.origin, token);
     if (status !== 200) return error(status === 401 || status === 403 ? "admin" : "unavailable");
     const response = go("/sales/knowledge");
     response.cookies.set(dashboardCookie, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
