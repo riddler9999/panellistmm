@@ -39,6 +39,9 @@ export default async function KnowledgePage({ searchParams }: {
 
   return <>
     <PageHeader title="Knowledge Base" description="Manage the reference text used by the HR agents.">
+      {access.mode === "supabase" && access.superadmin && (
+        <Button variant="outline" asChild><Link href="/sales/admin-accounts">Admin accounts</Link></Button>
+      )}
       <Badge variant="outline">{access.mode === "preview" ? "Test data" : "Supabase · HR KB"}</Badge>
     </PageHeader>
     <AddKnowledge key={JSON.stringify([q, target, page])} resetFilters={Boolean(q || target || page > 1)} />

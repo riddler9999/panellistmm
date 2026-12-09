@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { liveKnowledgeMode } from "@/lib/knowledge/pocket-hr";
 
 const dashboardPaths = new Set([
-  "/sales/knowledge", "/sales/sign-in", "/api/sales/knowledge", "/api/sales/pocket-hr",
+  "/sales/knowledge", "/sales/sign-in", "/sales/admin-accounts",
+  "/api/sales/knowledge", "/api/sales/pocket-hr", "/api/sales/admin-accounts",
 ]);
 
 export function proxy(request: NextRequest) {
