@@ -23,7 +23,7 @@ test("Invalid embedding cannot write a knowledge row", async () => {
   assert.equal(await store.remove("9223372036854775808"), false);
 });
 
-test("PostgREST saves agent metadata and excludes archived rows", { skip: !origin }, async () => {
+test("PostgREST permanently deletes only the selected knowledge row", { skip: !origin }, async () => {
   let embeds = 0;
   const transport = async (url, options) => {
     const endpoint = new URL(url);
@@ -51,14 +51,17 @@ test("PostgREST saves agent metadata and excludes archived rows", { skip: !origi
   const embedCount = embeds;
   await store.add(input);
   assert.equal(embeds, embedCount);
+  await store.add({ ...input, title: "Leave approval guide" });
+  const [other] = await store.list({ ...search, q: "approval guide" }, 15);
   assert.equal(await store.remove(before[0].id), true);
   assert.equal(await store.remove(before[0].id), false);
   assert.deepEqual(await store.list(search, 15), []);
   const storedResponse = await fetch(origin + "/hr_kb?select=id::text,is_active,source_type,embedding_version&id=eq." + before[0].id);
-  assert.deepEqual(await storedResponse.json(), [{
-    id: before[0].id, is_active: false, source_type: "contextnote", embedding_version: "gemini-embedding-001",
-  }]);
+  assert.deepEqual(await storedResponse.json(), []);
+  assert.equal((await store.list({ ...search, q: "approval guide" }, 15))[0].id, other.id);
   await store.add(input);
-  assert.equal((await store.list(search, 15))[0].id, before[0].id);
-  assert.equal(await store.remove(before[0].id), true);
+  const [recreated] = await store.list(search, 15);
+  assert.notEqual(recreated.id, before[0].id);
+  assert.equal(await store.remove(recreated.id), true);
+  assert.equal(await store.remove(other.id), true);
 });

@@ -79,7 +79,7 @@ export function knowledgeStore(access: Exclude<Access, { status: number }>) {
       `).run(access.sessionId, input.title, input.text, input.category, input.language);
     },
     async remove(id: string) {
-      return Number(previewDatabase().prepare("UPDATE preview_knowledge SET active = 0 WHERE session_id = ? AND id = ? AND active = 1")
+      return Number(previewDatabase().prepare("DELETE FROM preview_knowledge WHERE session_id = ? AND id = ? AND active = 1")
         .run(access.sessionId, id).changes) === 1;
     },
   };

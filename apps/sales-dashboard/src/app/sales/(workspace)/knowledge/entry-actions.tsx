@@ -89,7 +89,7 @@ export function DeleteKnowledge({ id, title, previousPage }: { id: string; title
   }
   return <div className="space-y-2">
     {!deleted && (confirming ? <>
-      <p className="text-sm">Remove “{title}” from agent search?</p>
+      <p className="text-sm">Permanently delete “{title}” from the Knowledge Base?</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={pending} variant="destructive" onClick={remove}>{pending ? "Deleting…" : "Confirm delete"}</Button>
         <Button type="button" disabled={pending} variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>

@@ -106,7 +106,7 @@ export function supabaseKnowledge(config: Config, send = fetch) {
       if (!/^\d{1,19}$/.test(id) || BigInt(id) < BigInt(1) || BigInt(id) > BigInt("9223372036854775807")) return false;
       const query = filters("id::text");
       query.set("id", "eq." + id);
-      return (await rows(query, "PATCH", { is_active: false, updated_at: new Date().toISOString() })).length === 1;
+      return (await rows(query, "DELETE")).length === 1;
     },
   };
 }

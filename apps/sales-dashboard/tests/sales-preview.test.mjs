@@ -250,6 +250,7 @@ test("Knowledge admins can add, find and remove an entry without exposing it to 
     await other.getByText("No knowledge entries found.").waitFor();
   });
   await page.getByRole("button", { name: "Delete entry" }).click();
+  await page.getByText("Permanently delete “Leave workflow” from the Knowledge Base?", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Confirm delete" }).click();
   await page.getByText("No knowledge entries found.").waitFor();
   await page.reload();

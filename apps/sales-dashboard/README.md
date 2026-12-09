@@ -40,7 +40,7 @@ CHROMIUM_PATH=/usr/bin/chromium node --test tests/sales-preview.test.mjs
 
 ## HR Knowledge Base
 
-`/sales/knowledge` မှာ title နဲ့ရှာတာ၊ artifact category အလိုက်ကြည့်တာ၊ entry အသစ်ထည့်တာ၊ ရှာဖွေမှုထဲက ဖယ်တာတွေ လုပ်နိုင်ပါတယ်။ Delete ကို အတည်ပြုရင် row ကို `is_active = false` လုပ်ပါတယ်။ `public.match_hr_kb_filtered` က inactive နဲ့ superseded entries တွေကို ချန်ထားတာကို live Supabase မှာ read-only စစ်ထားပါတယ်။
+`/sales/knowledge` မှာ title နဲ့ရှာတာ၊ artifact category အလိုက်ကြည့်တာ၊ entry အသစ်ထည့်တာနဲ့ ဖျက်တာတွေ လုပ်နိုင်ပါတယ်။ Delete ကို အတည်ပြုရင် သက်ဆိုင်ရာ row ကို database ကနေ အပြီးဖျက်ပါတယ်။
 
 - Panellist Supabase ရဲ့ HR project ref က `apnvkmwcmfpkkifzmdfc` ပါ။ Published Agent လေးခုက `public.hr_kb` ကို ဖတ်ပါတယ်။ HR Consultant က categories အားလုံးရှာပြီး SOP၊ Organization Chart နဲ့ HR Form က သက်ဆိုင်ရာ artifact category နဲ့ `contextnote` ကိုသုံးကာ query language ကို ranking မှာ ဦးစားပေးပါတယ်။
 - `SALES_PREVIEW=1` မှာ signed test session အလိုက် သီးခြား SQLite rows သာ ဖတ်/ရေးပါတယ်။ Preview က Supabase နဲ့ Gemini ကို မခေါ်ပါ။
