@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     if (!storage) return error("unavailable", true);
     const session = await dashboardAccounts(storage).signIn(email, password);
     if (session.status !== 200) return error(session.status === 503 ? "unavailable" : "credentials", true);
-    const response = go("/sales/knowledge");
+    const response = go("/sales");
     response.cookies.delete(pocketHrCookie);
     response.cookies.set(dashboardCookie, session.token, {
       httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: session.maxAge,
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
 
     const status = await pocketHrAdmin(settings.origin, token);
     if (status !== 200) return error(status === 401 || status === 403 ? "admin" : "unavailable");
-    const response = go("/sales/knowledge");
+    const response = go("/sales");
     response.cookies.set(dashboardCookie, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
     response.cookies.set(pocketHrCookie, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/" });
     return response;

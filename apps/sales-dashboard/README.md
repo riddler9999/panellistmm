@@ -45,10 +45,15 @@ CHROMIUM_PATH=/usr/bin/chromium node --test tests/sales-preview.test.mjs
 - Panellist Supabase ရဲ့ HR project ref က `apnvkmwcmfpkkifzmdfc` ပါ။ Published Agent လေးခုက `public.hr_kb` ကို ဖတ်ပါတယ်။ HR Consultant က categories အားလုံးရှာပြီး SOP၊ Organization Chart နဲ့ HR Form က သက်ဆိုင်ရာ artifact category နဲ့ `contextnote` ကိုသုံးကာ query language ကို ranking မှာ ဦးစားပေးပါတယ်။
 - `SALES_PREVIEW=1` မှာ signed test session အလိုက် သီးခြား SQLite rows သာ ဖတ်/ရေးပါတယ်။ Preview က Supabase နဲ့ embedding providers ကို မခေါ်ပါ။
 - Supabase mode အတွက် server မှာ `HR_KB_MODE=supabase`၊ `SUPABASE_URL`၊ `SUPABASE_SERVICE_ROLE_KEY`၊ `HR_KB_POCKET_HR_ORIGIN` နဲ့ `HR_KB_DASHBOARD_ORIGIN` သတ်မှတ်ရပါမယ်။ Dashboard ရဲ့ sign-in form က ရှိပြီးသား Pocket HR login ကို သုံးပြီး Dashboard domain အတွက် secure session cookie ထုတ်ပေးပါတယ်။ Trusted Pocket HR `/api/pocket-hr-session` က request တစ်ခုစီရဲ့ role ကို `Admin` လို့ အတည်ပြုပေးမှ ဖတ်/ရေးခွင့် ရပါမယ်။ Service key နဲ့ embedding key ကို server မှာပဲ ထားပါ။
-- Entry အသစ်အတွက် `gemini-embedding-001` 1536-dimensional document embedding တည်ဆောက်ပြီးမှ row ထည့်ပါတယ်။ Live schema၊ grants နဲ့ retrieval ကို read-only စစ်ထားပါတယ်။ Vercel မှာ `SUPABASE_SERVICE_ROLE_KEY` ကို Sensitive production variable အဖြစ် ထားပါ။ Knowledge entry အသစ်ထည့်ဖို့ ပုံမှန်အားဖြင့် `GEMINI_API_KEY` ကို သုံးပါတယ်။ OpenRouter ပြောင်းသုံးချင်ရင် `HR_KB_EMBEDDING_PROVIDER=openrouter` နဲ့ `OPENROUTER_API_KEY` ထည့်ပြီး redeploy လုပ်ပါ။ Live Sales source မအတည်ပြုရသေးသဖြင့် production mode မှာ Knowledge Base နဲ့ Pocket HR Admin sign-in ကိုသာ ဖွင့်ထားပါတယ်။
+- Entry အသစ်အတွက် `gemini-embedding-001` 1536-dimensional document embedding တည်ဆောက်ပြီးမှ row ထည့်ပါတယ်။ Live schema၊ grants နဲ့ retrieval ကို read-only စစ်ထားပါတယ်။ Vercel မှာ `SUPABASE_SERVICE_ROLE_KEY` ကို Sensitive production variable အဖြစ် ထားပါ။ Knowledge entry အသစ်ထည့်ဖို့ ပုံမှန်အားဖြင့် `GEMINI_API_KEY` ကို သုံးပါတယ်။ OpenRouter ပြောင်းသုံးချင်ရင် `HR_KB_EMBEDDING_PROVIDER=openrouter` နဲ့ `OPENROUTER_API_KEY` ထည့်ပြီး redeploy လုပ်ပါ။
 
 ## Dashboard Admin accounts
 
 Dashboard Superadmin က သီးသန့် email/password account နဲ့ ဝင်ပါတယ်။ Server က `DASHBOARD_SUPERADMIN_EMAIL` နဲ့ Supabase ရဲ့ server-managed role ကို စစ်ပါတယ်။ Superadmin က Knowledge Base ထိပ်က **Admin accounts** မှာ email နဲ့ အနည်းဆုံး 12 လုံးရှိ password ထည့်ကာ Dashboard Admin account ဖွင့်နိုင်ပါတယ်။
 
 Dashboard က ဖွင့်ပေးတဲ့ Admin တွေက **Sign in with email and password** နဲ့ ဝင်နိုင်ပြီး Knowledge Base ကို သုံးနိုင်ပါတယ်။ Admin account ဖွင့်ခွင့်ကို Superadmin account အတွက် server က စစ်ပါတယ်။ Account ဖွင့်တဲ့အခါ email အလိုအလျောက် ပို့ခြင်းမရှိပါ။ Live runtime မှာ `SUPABASE_PUBLISHABLE_KEY` နဲ့ ရှိပြီးသား server-side service key လိုပါတယ်။
+
+
+## Production Sales workspace
+
+Sales Overview၊ Chat၊ Orders၊ Payments၊ Services နဲ့ Account Activation ကို Admin account နဲ့ ဖွင့်ကြည့်နိုင်ပါတယ်။ Services မှာ published agent က ဖတ်တဲ့ n8n catalogue ရဲ့ read-only snapshot ကို ပြထားပါတယ်။ `PANELLIST_SALES_CATALOG_SNAPSHOT` က server-only variable ဖြစ်ပါတယ်။ Dashboard ကနေ ပြင်ပြီး active ဖြစ်ဖို့ live catalogue write connection လိုပါတယ်။ Chat၊ Orders၊ Payments နဲ့ Accounts မှာ live source မချိတ်ရသေးတဲ့ အခြေအနေကို ပြထားပါတယ်။ Production ထဲကို Preview fixture records မထည့်ပါ။

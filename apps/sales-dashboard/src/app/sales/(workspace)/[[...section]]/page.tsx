@@ -8,8 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getOrders, services, type Order, type Status } from "@/lib/sales/preview";
+import { dashboardAccess } from "@/lib/dashboard/access";
+import { liveKnowledgeMode } from "@/lib/knowledge/pocket-hr";
 import { salesSession } from "@/lib/sales/session";
 import { ActivationControls, ChatControls, ReviewControls, ServiceEditor } from "./admin-controls";
+import { LiveSales } from "./live-sales";
 import { WorkflowButton } from "./workflow-button";
 
 const sections = {
@@ -47,10 +50,18 @@ export default async function SalesPage({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
   searchParams: Promise<{ q?: string | string[]; scenario?: string | string[] }>;
 }) {
+  const route = (await params).section ?? [];
+  if (liveKnowledgeMode()) {
+    const access = await dashboardAccess();
+    if (access.status === 401) redirect("/sales/sign-in");
+    if (access.status === 403) forbidden();
+    if (access.status !== 200) return <PageHeader title="Sales workspace unavailable" />;
+    return <LiveSales route={route} />;
+  }
   const session = await salesSession();
   if (!session) redirect("/sales/sign-in");
   if (session.role !== "agent") forbidden();
-  const [segment, id, extra] = (await params).section ?? [];
+  const [segment, id, extra] = route;
   if (segment === "services" && !id) {
     return <>
       <PageHeader title="Services" description="Manage what the test agent can sell and how it explains each service." />

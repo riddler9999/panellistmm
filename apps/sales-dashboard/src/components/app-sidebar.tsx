@@ -33,13 +33,11 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-export function AppSidebar({ sales = false, knowledgeOnly = false }: { sales?: boolean; knowledgeOnly?: boolean }) {
+export function AppSidebar({ sales = false, liveSales = false }: { sales?: boolean; liveSales?: boolean }) {
   const pathname = usePathname();
   const { config } = useThemeConfig();
 
-  const groups = !sales ? navGroups : knowledgeOnly
-    ? [{ label: "Workspace", items: salesNav[0].items.filter(item => item.url === "/sales/knowledge") }]
-    : salesNav;
+  const groups = sales ? salesNav : navGroups;
 
   return (
     <Sidebar
@@ -48,11 +46,11 @@ export function AppSidebar({ sales = false, knowledgeOnly = false }: { sales?: b
     >
       <SidebarHeader>
         {sales ? (
-          <Link href={knowledgeOnly ? "/sales/knowledge" : "/sales"} className="flex items-center gap-3 rounded-lg p-2">
+          <Link href="/sales" className="flex items-center gap-3 rounded-lg p-2">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-800 font-semibold text-white">P</span>
             <span className="group-data-[collapsible=icon]:hidden">
               <span className="block text-sm font-semibold">Panellist</span>
-              <span className="block text-xs text-muted-foreground">{knowledgeOnly ? "Dashboard" : "Sale Agent"}</span>
+              <span className="block text-xs text-muted-foreground">{liveSales ? "Dashboard" : "Sale Agent"}</span>
             </span>
           </Link>
         ) : <TeamSwitcher />}
@@ -73,8 +71,8 @@ export function AppSidebar({ sales = false, knowledgeOnly = false }: { sales?: b
 
       <SidebarFooter>
         {sales ? (
-          <form method="post" action={knowledgeOnly ? "/api/sales/pocket-hr" : "/api/sales/sign-out"} className="group-data-[collapsible=icon]:hidden">
-            {knowledgeOnly && <input type="hidden" name="action" value="sign-out" />}
+          <form method="post" action={liveSales ? "/api/sales/pocket-hr" : "/api/sales/sign-out"} className="group-data-[collapsible=icon]:hidden">
+            {liveSales && <input type="hidden" name="action" value="sign-out" />}
             <button className="w-full rounded-md p-2 text-left text-sm hover:bg-sidebar-accent">Sign out</button>
           </form>
         ) : <NavUser />}
