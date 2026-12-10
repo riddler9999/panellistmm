@@ -40,7 +40,7 @@ function Notice({ text }: { text: string }) {
   return <p role="status" className="text-sm text-muted-foreground empty:hidden">{text}</p>;
 }
 
-export function ReviewControls({ id, status }: { id: string; status: Order["payment"] }) {
+export function ReviewControls({ id, status, live = false }: { id: string; status: Order["payment"]; live?: boolean }) {
   const { save, pending, notice } = useMutation();
   const [decision, setDecision] = useState<"confirmed" | "rejected">();
   const current = decision ?? status;
@@ -49,19 +49,20 @@ export function ReviewControls({ id, status }: { id: string; status: Order["paym
   if (current !== "review") return null;
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2">
-      <Button disabled={pending} onClick={() => save(`approve/${id}`, undefined, () => setDecision("confirmed"))}>Approve</Button>
-      <Button disabled={pending} variant="outline" onClick={() => save(`reject/${id}`, undefined, () => setDecision("rejected"))}>Reject</Button>
+      <Button disabled={pending} onClick={() => save(`${live ? "live/operation/" : ""}approve/${id}`, undefined, () => setDecision("confirmed"))}>Approve</Button>
+      <Button disabled={pending} variant="outline" onClick={() => save(`${live ? "live/operation/" : ""}reject/${id}`, undefined, () => setDecision("rejected"))}>Reject</Button>
     </div>
     <Notice text={notice} />
   </div>;
 }
 
-export function ChatControls({ id, paused }: { id: string; paused: boolean }) {
+export function ChatControls({ id, paused, live = false }: { id: string; paused: boolean; live?: boolean }) {
   const { save, pending, notice } = useMutation();
   const [localMode, setLocalMode] = useState<boolean>();
   const [reply, setReply] = useState("");
   const draft = useRef<{ id: string; text: string } | null>(null);
   const stopped = localMode ?? paused;
+  const [queued, setQueued] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,32 +72,33 @@ export function ChatControls({ id, paused }: { id: string; paused: boolean }) {
     const form = new FormData();
     form.set("message", text);
     form.set("requestId", draft.current.id);
-    void save(`reply/${id}`, form, () => {
+    void save(`${live ? "live/operation/" : ""}reply/${id}`, form, () => {
       draft.current = null;
       setReply("");
       setLocalMode(true);
+      setQueued(live);
     });
   }
   return <div className="space-y-3 border-t pt-4">
     <div className="flex items-center justify-between gap-2">
       <span className="text-sm font-medium" role="status">{stopped ? "Agent paused" : "Agent active"}</span>
-      <Button variant="outline" disabled={pending} onClick={() => save(`${stopped ? "resume" : "pause"}/${id}`, undefined, () => setLocalMode(!stopped))}>
+      <Button variant="outline" disabled={pending} onClick={() => save(`${live ? "live/operation/" : ""}${stopped ? "resume" : "pause"}/${id}`, undefined, () => setLocalMode(!stopped))}>
         {stopped ? "Resume Agent" : "Pause Agent"}
       </Button>
     </div>
     <form onSubmit={submit} className="space-y-2">
-      <Textarea aria-label="Admin reply" placeholder="Write a test reply…" required maxLength={2000} value={reply}
+      <Textarea aria-label="Admin reply" placeholder={live ? "Write a reply…" : "Write a test reply…"} required maxLength={2000} value={reply}
         disabled={pending} onChange={event => setReply(event.target.value)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">Replying pauses the test agent for this chat.</span>
-        <Button disabled={pending || !reply.trim()}>Send test reply</Button>
+        <span className="text-xs text-muted-foreground">{live ? "Replying pauses the agent for this chat." : "Replying pauses the test agent for this chat."}</span>
+        <Button disabled={pending || !reply.trim()}>{live ? "Send reply" : "Send test reply"}</Button>
       </div>
     </form>
-    <Notice text={notice} />
+    <Notice text={notice || (queued ? "Reply queued for Telegram delivery." : "")} />
   </div>;
 }
 
-export function ActivationControls({ id, email }: { id: string; email: string }) {
+export function ActivationControls({ id, email, live = false }: { id: string; email: string; live?: boolean }) {
   const { save, pending, notice } = useMutation();
   const [complete, setComplete] = useState(false);
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -104,17 +106,17 @@ export function ActivationControls({ id, email }: { id: string; email: string })
     const form = event.currentTarget;
     const body = new FormData(form);
     form.reset();
-    void save(`done/${id}`, body, () => setComplete(true));
+    void save(`${live ? "live/operation/" : ""}done/${id}`, body, () => setComplete(true));
   }
   return <div className="space-y-3">
     <div><p className="text-xs text-muted-foreground">Customer email</p><p className="text-sm font-medium break-all">{email}</p></div>
     {complete ? <Button disabled>Done</Button> : (
       <form className="max-w-md space-y-3" onSubmit={submit}>
         <label className="grid gap-1.5 text-sm font-medium">
-          Test password
+          {live ? "Initial password" : "Test password"}
           <Input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" />
         </label>
-        <p className="text-xs text-muted-foreground">Use a test password. Preview discards it after validation.</p>
+        <p className="text-xs text-muted-foreground">{live ? "Confirm after creating the account. The login details will be queued for Telegram delivery." : "Use a test password. Preview discards it after validation."}</p>
         <Button disabled={pending}>Done</Button>
       </form>
     )}
@@ -122,7 +124,7 @@ export function ActivationControls({ id, email }: { id: string; email: string })
   </div>;
 }
 
-export function ServiceEditor({ entries }: { entries: Service[] }) {
+export function ServiceEditor({ entries, live = false }: { entries: Service[]; live?: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [newForm, setNewForm] = useState(0);
   const [savedEntries, setSavedEntries] = useState<Service[]>([]);
@@ -146,11 +148,11 @@ export function ServiceEditor({ entries }: { entries: Service[] }) {
         <span className="shrink-0 text-muted-foreground">{entry.price.toLocaleString("en-US")} MMK</span>
       </button>)}
     </div>
-    <ServiceForm key={service?.id ?? `new-${newForm}`} service={service} onSaved={updateCatalogue} />
+    <ServiceForm key={service?.id ?? `new-${newForm}`} service={service} onSaved={updateCatalogue} live={live} />
   </div>;
 }
 
-function ServiceForm({ service, onSaved }: { service?: Service; onSaved: (entry: Service) => void }) {
+function ServiceForm({ service, onSaved, live }: { service?: Service; onSaved: (entry: Service) => void; live: boolean }) {
   const { save, pending, notice } = useMutation();
   const id = useRef<string | null>(null);
   const created = useRef(false);
@@ -161,7 +163,7 @@ function ServiceForm({ service, onSaved }: { service?: Service; onSaved: (entry:
     const data = new FormData(event.currentTarget);
     id.current ??= service?.id ?? crypto.randomUUID();
     data.set("mode", service || created.current ? "edit" : "create");
-    void save(`service/${id.current}`, data, (result) => {
+    void save(`${live ? "live/" : ""}service/${id.current}`, data, (result) => {
       if (!result.service) return;
       created.current = true;
       setSaved(true);
@@ -175,11 +177,11 @@ function ServiceForm({ service, onSaved }: { service?: Service; onSaved: (entry:
       <label className="grid gap-1.5 text-sm">Price (MMK)<Input name="price" inputMode="numeric" pattern="[0-9]{1,10}" required defaultValue={service?.price} /></label>
     </div>
     <label className="grid gap-1.5 text-sm">Service description<Textarea name="description" required maxLength={2000} defaultValue={service?.description} /></label>
-    <label className="grid gap-1.5 text-sm">Customer reply style<Textarea name="replyStyle" required maxLength={2000} defaultValue={service?.replyStyle}
+    <label className="grid gap-1.5 text-sm">Customer reply style<Textarea name="replyStyle" required={!live} maxLength={2000} defaultValue={service?.replyStyle}
       placeholder="Example: Explain the benefits in two short Burmese sentences." /></label>
     <div className="flex flex-wrap items-center gap-3">
       <Button disabled={pending}>Save and activate</Button>
-      <Notice text={notice || (saved ? "Active in test catalogue" : "")} />
+      <Notice text={notice || (saved ? (live ? "Saved to live catalogue" : "Active in test catalogue") : "")} />
     </div>
   </form>;
 }

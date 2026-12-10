@@ -51,12 +51,14 @@ export default async function SalesPage({ params, searchParams }: {
   searchParams: Promise<{ q?: string | string[]; scenario?: string | string[] }>;
 }) {
   const route = (await params).section ?? [];
+  const search = await searchParams;
+  const query = typeof search.q === "string" ? search.q.trim().slice(0, 100) : "";
   if (liveKnowledgeMode()) {
     const access = await dashboardAccess();
     if (access.status === 401) redirect("/sales/sign-in");
     if (access.status === 403) forbidden();
     if (access.status !== 200) return <PageHeader title="Sales workspace unavailable" />;
-    return <LiveSales route={route} />;
+    return <LiveSales route={route} access={access} query={query} />;
   }
   const session = await salesSession();
   if (!session) redirect("/sales/sign-in");
@@ -70,8 +72,6 @@ export default async function SalesPage({ params, searchParams }: {
   }
   if (extra || (segment && !Object.hasOwn(sections, segment))) notFound();
   const section = segment as Section | undefined;
-  const search = await searchParams;
-  const query = typeof search.q === "string" ? search.q.trim().slice(0, 100) : "";
   const empty = search.scenario === "empty";
   const orders = getOrders(session.id, empty ? "empty" : "sample");
   const current = id ? orders.find(order => order.id === id) : undefined;
