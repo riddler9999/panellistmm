@@ -35,17 +35,17 @@ CHROMIUM_PATH=/usr/bin/chromium node --test tests/sales-preview.test.mjs
 
 ## Dashboard Admin accounts
 
-Dashboard Superadmin က သီးသန့် email/password account နဲ့ ဝင်ပါတယ်။ Server က `DASHBOARD_SUPERADMIN_EMAIL` နဲ့ Supabase ရဲ့ server-managed role ကို စစ်ပါတယ်။ Superadmin က Knowledge Base ထိပ်က **Admin accounts** မှာ email နဲ့ အနည်းဆုံး 12 လုံးရှိ password ထည့်ကာ Dashboard Admin account ဖွင့်နိုင်ပါတယ်။
+Dashboard Superadmin က သီးသန့် email/password account နဲ့ ဝင်ပါတယ်။ Server က `DASHBOARD_SUPERADMIN_EMAIL` နဲ့ Supabase ရဲ့ server-managed role ကို စစ်ပါတယ်။ Superadmin က sidebar ရှိ သီးခြား **Admin Accounts** page မှာ email နဲ့ အနည်းဆုံး 12 လုံးရှိ password ထည့်ကာ Dashboard Admin account ဖွင့်နိုင်ပါတယ်။
 
 Dashboard က ဖွင့်ပေးတဲ့ Admin တွေက **Sign in with email and password** နဲ့ ဝင်နိုင်ပြီး Knowledge Base ကို သုံးနိုင်ပါတယ်။ Admin account ဖွင့်ခွင့်ကို Superadmin account အတွက် server က စစ်ပါတယ်။ Account ဖွင့်တဲ့အခါ email အလိုအလျောက် ပို့ခြင်းမရှိပါ။ Live runtime မှာ `SUPABASE_PUBLISHABLE_KEY` နဲ့ ရှိပြီးသား server-side service key လိုပါတယ်။
 
 
 ## Production Sales workspace
 
-`/sales` မှာ Overview၊ Chat၊ Orders၊ Payments၊ Services နဲ့ Account Activation ကို Admin account နဲ့ သုံးနိုင်ပါတယ်။ Services မှာ ပြင်လိုက်တဲ့ နာမည်၊ MMK ဈေး၊ အကြောင်းအရာနဲ့ reply style ကို Sale Agent က Panellist Supabase ထဲကနေ ပြန်ဖတ်ပါတယ်။
+`/sales` မှာ Overview၊ Chat၊ Orders၊ Services၊ Account Activation၊ Knowledge Base နဲ့ သီးခြား Admin Accounts page ကို သုံးနိုင်ပါတယ်။ Admin Accounts ကို Superadmin ကသာ ဖွင့်နိုင်ပါတယ်။ Services မှာ ပြင်လိုက်တဲ့ နာမည်၊ MMK ဈေး၊ အကြောင်းအရာနဲ့ reply style ကို Sale Agent က Panellist Supabase ထဲကနေ ပြန်ဖတ်ပါတယ်။
 
 - **Services** မှာ `Delete service` ကို အတည်ပြုလိုက်ရင် service ကို database ကနေ အပြီးဖျက်ပြီး Agent စာရင်းကနေ ဖယ်ပါတယ်။ အရင် order တွေမှာ ဝယ်ခဲ့တဲ့ service နာမည်နဲ့ ဈေး မပျောက်ပါဘူး။
 - **Chat** မှာ customer ရှာ၊ Agent ကို pause/resume လုပ်ပြီး Admin က ဝင်စာပြန်နိုင်ပါတယ်။ Agent ကို pause ထားချိန်မှာလည်း ဝင်စာနဲ့ ငွေလွှဲစလစ်တွေကို ဆက်မှတ်ထားပါတယ်။
-- **Orders / Payments** မှာ Telegram ကနေ ဝင်လာတဲ့ order နဲ့ screenshot ကို တွဲကြည့်နိုင်ပါတယ်။ Screenshot ကို Admin account နဲ့ပဲ ဖွင့်နိုင်ပါတယ်။ ဘဏ်ထဲ ငွေဝင်တာ စစ်ပြီးမှ တစ်ကြိမ် Approve သို့မဟုတ် Reject လုပ်ပါ။
+- **Orders** မှာ Telegram ကနေ ဝင်လာတဲ့ order နဲ့ payment screenshot ကို တွဲကြည့်ပြီး Approve သို့မဟုတ် Reject လုပ်နိုင်ပါတယ်။ Screenshot ကို Admin account နဲ့ပဲ ဖွင့်နိုင်ပါတယ်။ ဘဏ်ထဲ ငွေဝင်တာ စစ်ပြီးမှ ဆုံးဖြတ်ပါ။ Payments page အဟောင်းရဲ့ URL တွေကို Orders သို့ ပြောင်းပေးပါတယ်။ Overview မှာ နောက်ဆုံး orders နဲ့ chats widget များကို ပြထားပါတယ်။
 - **Account Activation** မှာ အတည်ပြုပြီးတဲ့ order အတွက် customer ပေးလာတဲ့ email ပေါ်ပါတယ်။ အဲဒီ email နဲ့ account ဖွင့်ပြီးမှ initial password ထည့်ကာ Done နှိပ်ပါ။ Login အချက်အလက် ပို့ပြီး၊ ပို့နေဆဲ သို့မဟုတ် ပို့လို့မရတဲ့ အခြေအနေကို ကြည့်နိုင်ပါတယ်။
 - Telegram inbox workflow က customer ရဲ့ message ကို လက်ခံပြီး delivery workflow က reply နဲ့ MMQR ကို ပို့ပါတယ်။ ရှိပြီးသား MMQR workflow ကို ပြန်သုံးထားပါတယ်။ Login password ကို ပို့မယ့်အချိန်အထိ Vault key နဲ့ encrypt လုပ်ထားပါတယ်။ n8n မှာ successful execution data မသိမ်းပါ။ Failed execution data ကို ပြဿနာရှာရန် သိမ်းထားနိုင်သဖြင့် n8n access ကို ကန့်သတ်ထားရပါမယ်။

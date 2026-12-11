@@ -37,7 +37,11 @@ export function AppSidebar({ sales = false, liveSales = false }: { sales?: boole
   const pathname = usePathname();
   const { config } = useThemeConfig();
 
-  const groups = sales ? salesNav : navGroups;
+  const groups = sales
+    ? liveSales ? salesNav : salesNav.map(group => ({
+      ...group, items: group.items.filter(item => item.url !== "/sales/admin-accounts"),
+    }))
+    : navGroups;
 
   return (
     <Sidebar

@@ -82,8 +82,8 @@ export function liveSales(connection: Connection) {
         countOrders({ activation_status: "eq.requested" }),
       ]);
     },
-    async listChats(query: string) {
-      const params = new URLSearchParams({ select: chatProjection, order: "updated_at.desc", limit: "100" });
+    async listChats(query: string, limit = 100) {
+      const params = new URLSearchParams({ select: chatProjection, order: "updated_at.desc", limit: String(limit) });
       filterByCustomer(params, query);
       return request<LiveChat[]>("panellist_sale_conversations?" + params);
     },
@@ -104,10 +104,9 @@ export function liveSales(connection: Connection) {
       });
       return request<Delivery[]>("panellist_sale_delivery?" + params);
     },
-    async listOrders(scope: "orders" | "payments" | "activation", query: string, chat?: string) {
-      const params = new URLSearchParams({ select: orderProjection, order: "created_at.desc", limit: "100", "panellist_sale_delivery.kind": "eq.credential" });
+    async listOrders(scope: "orders" | "activation", query: string, chat?: string, limit = 100) {
+      const params = new URLSearchParams({ select: orderProjection, order: "created_at.desc", limit: String(limit), "panellist_sale_delivery.kind": "eq.credential" });
       if (scope === "activation") params.set("activation_status", "in.(requested,ready)");
-      if (scope === "payments") params.set("slip_ref", "not.is.null");
       if (chat) params.set("chat_id", "eq." + chat);
       filterByCustomer(params, query, "panellist_sale_conversations.or");
       return request<LiveOrder[]>("panellist_sale_orders?" + params);
