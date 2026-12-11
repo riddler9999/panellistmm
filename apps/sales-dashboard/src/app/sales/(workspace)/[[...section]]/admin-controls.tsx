@@ -13,13 +13,13 @@ function useMutation() {
   const [notice, setNotice] = useState("");
   const router = useRouter();
 
-  async function save(path: string, body?: FormData, onSuccess?: (result: { service?: Service }) => void) {
+  async function save(path: string, body?: FormData, onSuccess?: (result: { service?: Service }) => void, method: "POST" | "DELETE" = "POST") {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
     setNotice("");
     try {
-      const response = await fetch("/api/sales/" + path, { method: "POST", body });
+      const response = await fetch("/api/sales/" + path, { method, body });
       if (!response.ok) {
         setNotice((await response.json()).error ?? "Action could not be saved.");
         return;
@@ -128,47 +128,73 @@ export function ServiceEditor({ entries, live = false }: { entries: Service[]; l
   const [selected, setSelected] = useState<string | null>(null);
   const [newForm, setNewForm] = useState(0);
   const [savedEntries, setSavedEntries] = useState<Service[]>([]);
-  const catalogue = [...savedEntries, ...entries.filter(entry => !savedEntries.some(saved => saved.id === entry.id))];
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const [catalogueNotice, setCatalogueNotice] = useState("");
+  const catalogue = [...savedEntries, ...entries.filter(entry => !savedEntries.some(saved => saved.id === entry.id))]
+    .filter(entry => !deletedIds.includes(entry.id));
   const service = catalogue.find(entry => entry.id === selected);
 
   function updateCatalogue(entry: Service) {
     setSavedEntries(previous => [entry, ...previous.filter(item => item.id !== entry.id)]);
+    if (live) {
+      setSelected(previous => previous ?? entry.id);
+      setCatalogueNotice("Saved to live catalogue.");
+    }
+  }
+
+  function removeFromCatalogue(id: string) {
+    setDeletedIds(previous => [...previous, id]);
+    setSavedEntries(previous => previous.filter(entry => entry.id !== id));
+    setSelected(previous => previous === id ? null : previous);
+    setCatalogueNotice("Service deleted.");
   }
   return <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
     <div className="space-y-2 rounded-lg border bg-card p-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">Catalogue</h2>
-        <Button size="sm" variant="outline" onClick={() => { setSelected(null); setNewForm(version => version + 1); }}>Add service</Button>
+        <Button size="sm" variant="outline" onClick={() => {
+          setCatalogueNotice(""); setSelected(null); setNewForm(version => version + 1);
+        }}>Add service</Button>
       </div>
       {catalogue.length === 0 && <p className="p-2 text-sm text-muted-foreground">No services added.</p>}
       {catalogue.map(entry => <button key={entry.id} type="button" aria-pressed={entry.id === selected}
         className="flex w-full items-center justify-between gap-2 rounded-md p-2 text-left text-sm hover:bg-muted aria-pressed:bg-muted"
-        onClick={() => setSelected(entry.id)}>
+        onClick={() => { setCatalogueNotice(""); setSelected(entry.id); }}>
         <span className="min-w-0 break-words">{entry.name}</span>
         <span className="shrink-0 text-muted-foreground">{entry.price.toLocaleString("en-US")} MMK</span>
       </button>)}
+      <Notice text={catalogueNotice} />
     </div>
-    <ServiceForm key={service?.id ?? `new-${newForm}`} service={service} onSaved={updateCatalogue} live={live} />
+    <ServiceForm key={service?.id ?? `new-${newForm}`} service={service} onSaved={updateCatalogue}
+      onDeleted={removeFromCatalogue} live={live} />
   </div>;
 }
 
-function ServiceForm({ service, onSaved, live }: { service?: Service; onSaved: (entry: Service) => void; live: boolean }) {
+function ServiceForm({ service, onSaved, onDeleted, live }: {
+  service?: Service; onSaved: (entry: Service) => void; onDeleted: (id: string) => void; live: boolean;
+}) {
   const { save, pending, notice } = useMutation();
   const id = useRef<string | null>(null);
   const created = useRef(false);
   const [saved, setSaved] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (confirming) return;
     const data = new FormData(event.currentTarget);
     id.current ??= service?.id ?? crypto.randomUUID();
     data.set("mode", service || created.current ? "edit" : "create");
     void save(`${live ? "live/" : ""}service/${id.current}`, data, (result) => {
       if (!result.service) return;
       created.current = true;
-      setSaved(true);
+      setSaved(!live);
       onSaved(result.service);
     });
+  }
+
+  function remove() {
+    if (live && service) void save(`live/service/${service.id}`, undefined, () => onDeleted(service.id), "DELETE");
   }
   return <form className="space-y-3 rounded-lg border bg-card p-4" onSubmit={submit} onChange={() => setSaved(false)}>
     <h2 className="font-medium">{service ? "Edit service" : "New service"}</h2>
@@ -179,9 +205,19 @@ function ServiceForm({ service, onSaved, live }: { service?: Service; onSaved: (
     <label className="grid gap-1.5 text-sm">Service description<Textarea name="description" required maxLength={2000} defaultValue={service?.description} /></label>
     <label className="grid gap-1.5 text-sm">Customer reply style<Textarea name="replyStyle" required={!live} maxLength={2000} defaultValue={service?.replyStyle}
       placeholder="Example: Explain the benefits in two short Burmese sentences." /></label>
-    <div className="flex flex-wrap items-center gap-3">
+    {confirming && service ? <div className="space-y-2 border-t pt-3">
+      <p className="text-sm">Permanently delete “{service.name}” from the live catalogue?</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="destructive" disabled={pending} onClick={remove}>
+          {pending ? "Deleting…" : "Confirm delete"}
+        </Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirming(false)}>Cancel</Button>
+      </div>
+    </div> : <div className="flex flex-wrap items-center gap-3">
       <Button disabled={pending}>Save and activate</Button>
-      <Notice text={notice || (saved ? (live ? "Saved to live catalogue" : "Active in test catalogue") : "")} />
-    </div>
+      {live && service && <Button type="button" variant="destructive" disabled={pending}
+        onClick={() => { setSaved(false); setConfirming(true); }}>Delete service</Button>}
+    </div>}
+    <Notice text={notice || (saved ? "Active in test catalogue" : "")} />
   </form>;
 }

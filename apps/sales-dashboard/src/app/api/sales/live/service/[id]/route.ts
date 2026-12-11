@@ -7,7 +7,7 @@ function reply(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+async function mutateService(request: Request, context: { params: Promise<{ id: string }> }) {
   const settings = pocketHrSettings();
   if (!settings || request.headers.get("origin") !== settings.dashboard) return reply({ error: "Access denied." }, 403);
   const access = await dashboardAccess();
@@ -15,6 +15,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   const { id } = await context.params;
   if (!serviceKeyPattern.test(id)) return reply({ error: "Service unavailable." }, 404);
+  const catalogue = liveSales(access);
+  if (request.method === "DELETE") {
+    try {
+      return await catalogue.deleteService(id)
+        ? reply({ ok: true })
+        : reply({ error: "This service is linked to an order and could not be deleted." }, 409);
+    } catch {
+      return reply({ error: "Could not confirm the deletion. Reload the catalogue before retrying." }, 503);
+    }
+  }
   const form = await request.formData().catch(() => null);
   const name = field(form, "name", 120);
   const description = field(form, "description", 2000);
@@ -28,12 +38,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   try {
-    const service = await liveSales(access).saveService({ id, name, price, description, replyStyle }, mode === "create");
+    const service = await catalogue.saveService({ id, name, price, description, replyStyle }, mode === "create");
     return service ? reply({ service }) : reply({ error: "Service unavailable or changed. Reload the catalogue." }, 409);
   } catch {
     return reply({ error: "Could not confirm the catalogue change." }, 503);
   }
 }
+
+export const POST = mutateService;
+export const DELETE = mutateService;
 
 function field(form: FormData | null, name: string, max: number) {
   const value = form?.get(name);

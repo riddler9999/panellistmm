@@ -44,6 +44,7 @@ Dashboard က ဖွင့်ပေးတဲ့ Admin တွေက **Sign in wit
 
 `/sales` မှာ Overview၊ Chat၊ Orders၊ Payments၊ Services နဲ့ Account Activation ကို Admin account နဲ့ သုံးနိုင်ပါတယ်။ Services မှာ ပြင်လိုက်တဲ့ နာမည်၊ MMK ဈေး၊ အကြောင်းအရာနဲ့ reply style ကို Sale Agent က Panellist Supabase ထဲကနေ ပြန်ဖတ်ပါတယ်။
 
+- **Services** မှာ `Delete service` ကို အတည်ပြုလိုက်ရင် service ကို database ကနေ အပြီးဖျက်ပြီး Agent စာရင်းကနေ ဖယ်ပါတယ်။ အရင် order တွေမှာ ဝယ်ခဲ့တဲ့ service နာမည်နဲ့ ဈေး မပျောက်ပါဘူး။
 - **Chat** မှာ customer ရှာ၊ Agent ကို pause/resume လုပ်ပြီး Admin က ဝင်စာပြန်နိုင်ပါတယ်။ Agent ကို pause ထားချိန်မှာလည်း ဝင်စာနဲ့ ငွေလွှဲစလစ်တွေကို ဆက်မှတ်ထားပါတယ်။
 - **Orders / Payments** မှာ Telegram ကနေ ဝင်လာတဲ့ order နဲ့ screenshot ကို တွဲကြည့်နိုင်ပါတယ်။ Screenshot ကို Admin account နဲ့ပဲ ဖွင့်နိုင်ပါတယ်။ ဘဏ်ထဲ ငွေဝင်တာ စစ်ပြီးမှ တစ်ကြိမ် Approve သို့မဟုတ် Reject လုပ်ပါ။
 - **Account Activation** မှာ အတည်ပြုပြီးတဲ့ order အတွက် customer ပေးလာတဲ့ email ပေါ်ပါတယ်။ အဲဒီ email နဲ့ account ဖွင့်ပြီးမှ initial password ထည့်ကာ Done နှိပ်ပါ။ Login အချက်အလက် ပို့ပြီး၊ ပို့နေဆဲ သို့မဟုတ် ပို့လို့မရတဲ့ အခြေအနေကို ကြည့်နိုင်ပါတယ်။

@@ -30,7 +30,7 @@ function service(row: CatalogueRow): Service {
 }
 
 export function liveSales(connection: Connection) {
-  async function fetchDb(path: string, options?: { method: "POST" | "PATCH" | "HEAD"; data?: unknown; ignoreConflict?: boolean }) {
+  async function fetchDb(path: string, options?: { method: "POST" | "PATCH" | "HEAD" | "DELETE"; data?: unknown; ignoreConflict?: boolean }) {
     const response = await fetch(connection.origin + "/rest/v1/" + path, {
       method: options?.method ?? "GET",
       headers: {
@@ -38,6 +38,7 @@ export function liveSales(connection: Connection) {
         ...(connection.key.startsWith("sb_secret_") ? {} : { Authorization: "Bearer " + connection.key }),
         "Content-Type": "application/json",
         Prefer: options?.method === "HEAD" ? "count=exact"
+          : options?.method === "DELETE" ? "return=minimal"
           : options?.ignoreConflict ? "resolution=ignore-duplicates,return=representation" : "return=representation",
       },
       body: options?.data === undefined ? undefined : JSON.stringify(options.data),
@@ -45,7 +46,9 @@ export function liveSales(connection: Connection) {
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) throw new Error("sales_storage_unavailable");
+    if (!response.ok && !(options?.method === "DELETE" && response.status === 409)) {
+      throw new Error("sales_storage_unavailable");
+    }
     return response;
   }
 
@@ -139,6 +142,11 @@ export function liveSales(connection: Connection) {
       const params = new URLSearchParams({ select: projection, order: "title.asc", active: "eq.true" });
       const rows = await request<CatalogueRow[]>("panellist_sale_catalog?" + params);
       return rows.map(service);
+    },
+    async deleteService(id: string) {
+      const params = new URLSearchParams({ fact_key: "eq." + id });
+      const response = await fetchDb("panellist_sale_catalog?" + params, { method: "DELETE" });
+      return response.ok;
     },
     async saveService(entry: Service, create: boolean) {
       const values = {
