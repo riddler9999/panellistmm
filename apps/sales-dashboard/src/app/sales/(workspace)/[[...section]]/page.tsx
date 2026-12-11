@@ -18,7 +18,6 @@ import { WorkflowButton } from "./workflow-button";
 const sections = {
   chat: "Chat",
   orders: "Orders",
-  payments: "Payments",
   activation: "Account Activation",
 } as const;
 
@@ -64,6 +63,7 @@ export default async function SalesPage({ params, searchParams }: {
   if (!session) redirect("/sales/sign-in");
   if (session.role !== "agent") forbidden();
   const [segment, id, extra] = route;
+  if (segment === "payments" && !extra) redirect(`/sales/orders${id ? `/${id}` : ""}`);
   if (segment === "services" && !id) {
     return <>
       <PageHeader title="Services" description="Manage what the test agent can sell and how it explains each service." />
@@ -177,11 +177,24 @@ function Overview({ orders }: { orders: Order[] }) {
       </CardHeader>
       <CardContent>{orders.length ? <OrderTable orders={orders} section="orders" suffix="" /> : <Empty search={false} />}</CardContent>
     </Card>
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardTitle>Recent chats</CardTitle>
+        <Button asChild size="sm" variant="outline"><Link href="/sales/chat">View all</Link></Button>
+      </CardHeader>
+      <CardContent className="divide-y">
+        {orders.length ? orders.slice(0, 5).map(order => <Link key={order.id} href={`/sales/chat/${order.id}`}
+          className="flex items-center justify-between gap-3 rounded-md px-2 py-3 hover:bg-muted">
+          <span className="min-w-0 truncate text-sm font-medium">{order.customer}</span>
+          <span className="min-w-0 truncate text-xs text-muted-foreground">{order.messages.at(-1)?.text}</span>
+        </Link>) : <p className="text-sm text-muted-foreground">No conversations yet.</p>}
+      </CardContent>
+    </Card>
   </>;
 }
 
 function OrderTable({ orders, section, suffix }: { orders: Order[]; section: Exclude<Section, "chat">; suffix: string }) {
-  const state = (order: Order) => section === "payments" ? order.payment : section === "activation" ? order.activation : overall(order);
+  const state = (order: Order) => section === "activation" ? order.activation : overall(order);
   return <>
     <ul className="divide-y sm:hidden">
       {orders.map(order => (
@@ -248,23 +261,11 @@ function Detail({ order, section, back }: { order: Order; section: Section; back
           <ReviewControls key={order.id} id={order.id} status={order.payment} />
         </div>
         {!order.slip && <p className="text-sm text-muted-foreground">No transfer slip received.</p>}
-      </div>}
-      {section === "payments" && (
-        <div className="space-y-3">
-          <h2 className="font-semibold">Transfer slip</h2>
-          {order.slip ? (
-            <div className="overflow-hidden rounded-lg border">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="flex items-center gap-3"><IconReceipt size={20} aria-hidden /><span className="font-mono text-xs">{order.slip}</span></div>
-                <Button asChild variant="outline"><a href={`/api/sales/slip/${order.id}`} target="_blank" rel="noreferrer">Open test slip</a></Button>
-              </div>
-            </div>
-          ) : <p className="text-sm text-muted-foreground">No transfer slip received.</p>}
+        {order.slip && <Button asChild variant="outline"><a href={`/api/sales/slip/${order.id}`} target="_blank" rel="noreferrer">Open test slip</a></Button>}
           {order.payment === "review" && <WorkflowButton operation="review" id={order.id} />}
           {order.payment === "missing" && <WorkflowButton operation="mmqr" id={order.id} />}
           {order.payment === "failed" && <p role="status" className="text-sm text-destructive">The test workflow failed. Payment is still unconfirmed.</p>}
-        </div>
-      )}
+      </div>}
       {section === "activation" && (
         <div className="space-y-3">
           <h2 className="font-semibold">Activation request</h2>
@@ -280,8 +281,8 @@ function Detail({ order, section, back }: { order: Order; section: Section; back
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {(section === "chat" ? ["orders"] : section === "orders" ? ["activation", "payments"] : ["orders", "activation"].filter(key => key !== section)).map(key => (
-          <Button key={key} variant="outline" asChild><Link href={`/sales/${key}/${order.id}`}>{key === "orders" ? "View order" : key === "chat" ? "View chat" : key === "payments" ? "View payment" : "View activation"} <IconArrowRight /></Link></Button>
+        {(section === "chat" ? ["orders"] : section === "orders" ? ["activation"] : ["orders"]).map(key => (
+          <Button key={key} variant="outline" asChild><Link href={`/sales/${key}/${order.id}`}>{key === "orders" ? "View order" : "View activation"} <IconArrowRight /></Link></Button>
         ))}
       </div>
     </CardContent>

@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { forbidden, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { dashboardAccess } from "@/lib/dashboard/access";
 import { CreateAdminForm } from "./create-admin-form";
 
@@ -13,9 +11,7 @@ export default async function AdminAccounts() {
   if (access.status === 403) forbidden();
 
   return <>
-    <PageHeader title="Admin accounts" description="Give an admin access to this Dashboard.">
-      <Button variant="outline" asChild><Link href="/sales/knowledge">Knowledge Base</Link></Button>
-    </PageHeader>
+    <PageHeader title="Admin accounts" description="Give an admin access to this Dashboard." />
     {access.status === 200
       ? <CreateAdminForm />
       : <p role="status">Account management is unavailable.</p>}

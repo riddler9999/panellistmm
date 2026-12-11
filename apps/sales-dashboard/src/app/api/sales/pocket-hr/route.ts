@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { pocketHrAdmin, pocketHrCookie, pocketHrRequest, pocketHrSettings, validSession } from "@/lib/knowledge/pocket-hr";
+import { pocketHrCookie, pocketHrSettings } from "@/lib/knowledge/pocket-hr";
 
 import { dashboardStorage } from "@/lib/dashboard/access";
 import { dashboardAccounts, dashboardCookie, validEmail } from "@/lib/dashboard/accounts";
@@ -8,8 +8,8 @@ function go(path: string) {
   return new NextResponse(null, { status: 303, headers: { Location: path, "Cache-Control": "private, no-store" } });
 }
 
-function error(code: string, email = false) {
-  return go("/sales/sign-in?error=" + code + (email ? "&method=email" : ""));
+function error(code: string) {
+  return go("/sales/sign-in?error=" + code);
 }
 
 export async function POST(request: NextRequest) {
@@ -24,13 +24,6 @@ export async function POST(request: NextRequest) {
     const storage = dashboardStorage();
     const dashboardToken = request.cookies.get(dashboardCookie)?.value;
     if (storage && dashboardToken) await dashboardAccounts(storage).signOut(dashboardToken);
-    const token = request.cookies.get(pocketHrCookie)?.value;
-    if (token && validSession.test(token)) {
-      await pocketHrRequest(settings.origin, "session", {
-        method: "POST",
-        headers: { cookie: pocketHrCookie + "=" + token, origin: settings.origin },
-      }).catch(() => null);
-    }
     const response = go("/sales/sign-in");
     response.cookies.delete(pocketHrCookie);
     response.cookies.set(dashboardCookie, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
@@ -41,11 +34,11 @@ export async function POST(request: NextRequest) {
     const emailInput = data?.get("email");
     const password = data?.get("password");
     const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
-    if (!validEmail(email) || typeof password !== "string" || !password || password.length > 128) return error("credentials", true);
+    if (!validEmail(email) || typeof password !== "string" || !password || password.length > 128) return error("credentials");
     const storage = dashboardStorage();
-    if (!storage) return error("unavailable", true);
+    if (!storage) return error("unavailable");
     const session = await dashboardAccounts(storage).signIn(email, password);
-    if (session.status !== 200) return error(session.status === 503 ? "unavailable" : "credentials", true);
+    if (session.status !== 200) return error(session.status === 503 ? "unavailable" : "credentials");
     const response = go("/sales");
     response.cookies.delete(pocketHrCookie);
     response.cookies.set(dashboardCookie, session.token, {
@@ -54,30 +47,5 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
-  const passcode = data?.get("passcode");
-  if (data?.get("action") !== "sign-in" || typeof passcode !== "string" || !/^\d{4}$/.test(passcode)) {
-    return error("credentials");
-  }
-
-  try {
-    const upstream = await pocketHrRequest(settings.origin, "login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passcode }),
-    });
-    if (upstream.status === 401 || upstream.status === 429) return error("credentials");
-    if (!upstream.ok) return error("unavailable");
-    const token = upstream.headers.getSetCookie()
-      .find(cookie => cookie.startsWith(pocketHrCookie + "="))?.split(";")[0].slice(pocketHrCookie.length + 1);
-    if (!token || !validSession.test(token)) return error("unavailable");
-
-    const status = await pocketHrAdmin(settings.origin, token);
-    if (status !== 200) return error(status === 401 || status === 403 ? "admin" : "unavailable");
-    const response = go("/sales");
-    response.cookies.set(dashboardCookie, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
-    response.cookies.set(pocketHrCookie, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/" });
-    return response;
-  } catch {
-    return error("unavailable");
-  }
+  return error("credentials");
 }

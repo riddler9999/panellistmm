@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { chatIdPattern, liveSales, saleIdPattern, type LiveOrder } from "@/lib/sales/live-store";
 import { ActivationControls, ChatControls, ReviewControls, ServiceEditor } from "./admin-controls";
 
-const titles = { chat: "Chat", orders: "Orders", payments: "Payments", activation: "Account Activation" } as const;
+const titles = { chat: "Chat", orders: "Orders", activation: "Account Activation" } as const;
 type Store = ReturnType<typeof liveSales>;
 type OrderSection = Exclude<keyof typeof titles, "chat">;
 const paymentLabels = { waiting: "Awaiting transfer", review: "Needs review", approved: "Approved", rejected: "Rejected" };
@@ -155,9 +155,11 @@ async function Orders({ store, section, id, query }: { store: Store; section: Or
 }
 
 async function Overview({ store }: { store: Store }) {
-  const values = await store.overview();
+  const [values, recentOrders, recentChats] = await Promise.all([
+    store.overview(), store.listOrders("orders", "", undefined, 5), store.listChats("", 5),
+  ]);
   const cards = [
-    { title: "Transfers to review", href: "/sales/payments" },
+    { title: "Transfers to review", href: "/sales/orders" },
     { title: "Open orders", href: "/sales/orders" },
     { title: "Activation pending", href: "/sales/activation" },
   ];
@@ -171,11 +173,37 @@ async function Overview({ store }: { store: Store }) {
         </Card>
       </Link>)}
     </div>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle>Recent orders</CardTitle>
+          <Button asChild size="sm" variant="outline"><Link href="/sales/orders">View all</Link></Button>
+        </CardHeader>
+        <CardContent className="divide-y">
+          {recentOrders.length ? recentOrders.map(order => <OrderLink key={order.id} order={order} section="orders" />)
+            : <p className="text-sm text-muted-foreground">No orders yet.</p>}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle>Recent chats</CardTitle>
+          <Button asChild size="sm" variant="outline"><Link href="/sales/chat">View all</Link></Button>
+        </CardHeader>
+        <CardContent className="divide-y">
+          {recentChats.length ? recentChats.map(chat => <Link key={chat.chat_id} href={`/sales/chat/${chat.chat_id}`}
+            className="flex items-center justify-between gap-2 rounded-md px-2 py-3 hover:bg-muted">
+            <span className="min-w-0 truncate text-sm font-medium">{chat.customer_name}</span>
+            {chat.paused && <Badge variant="outline">Agent paused</Badge>}
+          </Link>) : <p className="text-sm text-muted-foreground">No conversations yet.</p>}
+        </CardContent>
+      </Card>
+    </div>
   </>;
 }
 
 export async function LiveSales({ route, access, query }: { route: string[]; access: { origin: string; key: string }; query: string }) {
   const [section, id, extra] = route;
+  if (section === "payments" && !extra) redirect(`/sales/orders${id ? `/${id}` : ""}`);
   if (extra || (section === "services" && id) || (section && section !== "services" && !Object.hasOwn(titles, section))) notFound();
   const store = liveSales(access);
 
