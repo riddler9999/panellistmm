@@ -13,6 +13,10 @@ export function validDashboardToken(token: unknown): token is string {
   return typeof token === "string" && token.length <= 3800 && jwt.test(token);
 }
 
+function validRefreshToken(token: unknown): token is string {
+  return typeof token === "string" && token.length >= 8 && token.length <= 2048 && !/[\x00-\x1f\x7f]/.test(token);
+}
+
 export function dashboardAccounts(config: Config, send = fetch) {
   function trustedRole(user: User | undefined) {
     const role = user?.app_metadata?.[dashboardRole];
@@ -55,11 +59,32 @@ export function dashboardAccounts(config: Config, send = fetch) {
           method: "POST", body: JSON.stringify({ email, password }),
         });
         if (!response.ok) return { status: response.status === 400 || response.status === 401 ? 401 : 503 } as const;
-        const result = await response.json() as { user?: User; access_token?: unknown; expires_in?: unknown };
+        const result = await response.json() as { user?: User; access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
         if (!trustedRole(result.user)) return { status: 403 } as const;
         if (!validDashboardToken(result.access_token) || typeof result.expires_in !== "number" ||
-            !Number.isSafeInteger(result.expires_in) || result.expires_in <= 0) return { status: 503 } as const;
-        return { status: 200, token: result.access_token, maxAge: Math.min(result.expires_in, 3600) } as const;
+            !Number.isSafeInteger(result.expires_in) || result.expires_in <= 0 ||
+            !validRefreshToken(result.refresh_token)) return { status: 503 } as const;
+        return { status: 200, token: result.access_token, refreshToken: result.refresh_token,
+          maxAge: Math.min(result.expires_in, 3600) } as const;
+      } catch {
+        return { status: 503 } as const;
+      }
+    },
+
+    async refresh(refreshToken: string) {
+      if (!validRefreshToken(refreshToken)) return { status: 401 } as const;
+      try {
+        const response = await session("token?grant_type=refresh_token", {
+          method: "POST", body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (!response.ok) return { status: response.status === 400 || response.status === 401 ? 401 : 503 } as const;
+        const result = await response.json() as { user?: User; access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
+        if (!trustedRole(result.user)) return { status: 403 } as const;
+        if (!validDashboardToken(result.access_token) || typeof result.expires_in !== "number" ||
+            !Number.isSafeInteger(result.expires_in) || result.expires_in <= 0 ||
+            !validRefreshToken(result.refresh_token)) return { status: 503 } as const;
+        return { status: 200, token: result.access_token, refreshToken: result.refresh_token,
+          maxAge: Math.min(result.expires_in, 3600) } as const;
       } catch {
         return { status: 503 } as const;
       }

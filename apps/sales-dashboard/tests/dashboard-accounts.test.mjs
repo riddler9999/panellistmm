@@ -46,8 +46,28 @@ test("Admin sign-in uses the public key and returns a bounded session", async ()
     assert.deepEqual(JSON.parse(init.body), { email, password });
     return Response.json({
       user: { app_metadata: { panellist_dashboard_role: "admin" } },
-      access_token: token, refresh_token: "not-returned", expires_in: 7200,
+      access_token: token, refresh_token: "refresh-token-123", expires_in: 7200,
     });
   });
-  assert.deepEqual(await accounts.signIn(email, password), { status: 200, token, maxAge: 3600 });
+  assert.deepEqual(await accounts.signIn(email, password), {
+    status: 200, token, refreshToken: "refresh-token-123", maxAge: 3600,
+  });
+});
+
+test("Refresh rotates the token and checks the Dashboard role again", async () => {
+  const accounts = dashboardAccounts(config, async (url, init) => {
+    assert.equal(url, config.origin + "/auth/v1/token?grant_type=refresh_token");
+    assert.equal(init.headers.apikey, config.publishableKey);
+    assert.deepEqual(JSON.parse(init.body), { refresh_token: "refresh-token-123" });
+    return Response.json({
+      user: { app_metadata: { panellist_dashboard_role: "admin" } },
+      access_token: token, refresh_token: "refresh-token-456", expires_in: 3600,
+    });
+  });
+  assert.deepEqual(await accounts.refresh("refresh-token-123"), {
+    status: 200, token, refreshToken: "refresh-token-456", maxAge: 3600,
+  });
+  const revoked = dashboardAccounts(config, async () => Response.json({ user: { app_metadata: {} },
+    access_token: token, refresh_token: "refresh-token-456", expires_in: 3600 }));
+  assert.deepEqual(await revoked.refresh("refresh-token-123"), { status: 403 });
 });

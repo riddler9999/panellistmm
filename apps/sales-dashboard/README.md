@@ -39,6 +39,8 @@ Dashboard Superadmin က သီးသန့် email/password account နဲ့ 
 
 Dashboard က ဖွင့်ပေးတဲ့ Admin တွေက **Sign in with email and password** နဲ့ ဝင်နိုင်ပြီး Knowledge Base ကို သုံးနိုင်ပါတယ်။ Admin account ဖွင့်ခွင့်ကို Superadmin account အတွက် server က စစ်ပါတယ်။ Account ဖွင့်တဲ့အခါ email အလိုအလျောက် ပို့ခြင်းမရှိပါ။ Live runtime မှာ `SUPABASE_PUBLISHABLE_KEY` နဲ့ ရှိပြီးသား server-side service key လိုပါတယ်။
 
+Email/password နဲ့ ဝင်ပြီးနောက် Dashboard session က စဝင်ချိန်မှ **၇ ရက်** တိတိ သက်တမ်းရှိပါတယ်။ Supabase access token သက်တမ်းကုန်ခါနီး server က refresh token အသစ်ယူပြီး session expiry မရွှေ့ဘဲ ဆက်သုံးစေပါတယ်။ Refresh token ကို signed, HTTP-only, Secure cookie ထဲမှာ ထားပြီး Admin role ကို refresh တိုင်း ပြန်စစ်ပါတယ်။ Sign out နှိပ်လျှင် access နဲ့ refresh cookies နှစ်ခုလုံးကို ချက်ချင်းဖျက်ပါတယ်။ ယခင် one-hour cookie နဲ့ ဝင်ထားပြီးသားသူများက feature အသစ်အတွက် တစ်ကြိမ် ပြန်ဝင်ရန် လိုပါတယ်။
+
 
 ## Production Sales workspace
 
