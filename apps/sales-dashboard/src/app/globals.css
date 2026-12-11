@@ -173,3 +173,6 @@
     font-size: 16px !important;
   }
 }
+.knowledge-typography {
+  font-family: "Noto Sans Myanmar", var(--font-sans), sans-serif;
+}

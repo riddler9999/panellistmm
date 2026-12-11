@@ -51,7 +51,7 @@ export function AddKnowledge({ resetFilters }: { resetFilters: boolean }) {
     data.set("action", "add");
     void submit(data, "Knowledge entry added.", resetFilters ? "/sales/knowledge" : undefined, () => form.reset());
   }
-  return <details className="rounded-lg border bg-card p-4">
+  return <details className="knowledge-typography rounded-lg border bg-card p-4">
     <summary className="w-fit cursor-pointer text-sm font-semibold">Add knowledge</summary>
     <form onSubmit={save} className="mt-4 space-y-3">
       <label className="grid gap-1.5 text-sm">Title<Input name="title" required maxLength={160} /></label>

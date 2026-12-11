@@ -1,3 +1,5 @@
+import "@fontsource/noto-sans-myanmar/myanmar-400.css";
+import "@fontsource/noto-sans-myanmar/myanmar-500.css";
 import Link from "next/link";
 import { forbidden, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
@@ -42,7 +44,7 @@ export default async function KnowledgePage({ searchParams }: {
       <Badge variant="outline">{access.mode === "preview" ? "Test data" : "Supabase · HR KB"}</Badge>
     </PageHeader>
     <AddKnowledge key={JSON.stringify([q, target, page])} resetFilters={Boolean(q || target || page > 1)} />
-    <section aria-label="Knowledge entries" className="space-y-3 rounded-lg border bg-card p-4">
+    <section aria-label="Knowledge entries" className="knowledge-typography space-y-3 rounded-lg border bg-card p-4">
       <form className="flex flex-wrap items-end gap-2" action="/sales/knowledge">
         <label className="grid min-w-48 flex-1 gap-1.5 text-sm">
           Search by title
@@ -64,18 +66,19 @@ export default async function KnowledgePage({ searchParams }: {
       <div className="divide-y">
         {result?.entries.map(entry => {
           const target = (Object.keys(categories) as Array<keyof typeof categories>).find(key => categories[key] === entry.category);
+          const lang = entry.language === "my" ? "my" : undefined;
           return <details key={entry.id} className="group">
             <summary className="flex cursor-pointer flex-wrap items-center gap-2 rounded-md px-1 py-3 text-sm">
               <span aria-hidden className="text-muted-foreground group-open:rotate-90">›</span>
-              <span className="min-w-0 flex-1 break-words font-medium">{entry.title}</span>
+              <span lang={lang} className="min-w-0 flex-1 break-words font-medium leading-relaxed">{entry.title}</span>
               {(target || entry.category) && <Badge variant="secondary">{target ? agents[target] : entry.category}</Badge>}
               {entry.language && <span className="text-xs uppercase text-muted-foreground">{entry.language}</span>}
             </summary>
             <div className="space-y-3 px-4 pb-3">
-              <p className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 text-sm leading-relaxed">{entry.text}</p>
+              <p lang={lang} className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 text-sm leading-relaxed">{entry.text}</p>
               {entry.answer && <div className="space-y-1">
                 <h3 className="text-sm font-medium">Answer</h3>
-                <p className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 text-sm">{entry.answer}</p>
+                <p lang={lang} className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 text-sm leading-relaxed">{entry.answer}</p>
               </div>}
               <DeleteKnowledge id={entry.id} title={entry.title} previousPage={page > 1 && result.entries.length === 1 ? pageLink(page - 1) : undefined} />
             </div>
