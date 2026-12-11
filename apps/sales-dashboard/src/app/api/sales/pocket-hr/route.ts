@@ -3,6 +3,8 @@ import { pocketHrCookie, pocketHrSettings } from "@/lib/knowledge/pocket-hr";
 
 import { dashboardStorage } from "@/lib/dashboard/access";
 import { dashboardAccounts, dashboardCookie, validEmail } from "@/lib/dashboard/accounts";
+import { clearDashboardSession, setDashboardSession } from "@/lib/dashboard/cookies";
+import { dashboardRefreshCookie, readRefreshSession } from "@/lib/dashboard/session";
 
 function go(path: string) {
   return new NextResponse(null, { status: 303, headers: { Location: path, "Cache-Control": "private, no-store" } });
@@ -22,11 +24,19 @@ export async function POST(request: NextRequest) {
   const action = data?.get("action");
   if (action === "sign-out") {
     const storage = dashboardStorage();
-    const dashboardToken = request.cookies.get(dashboardCookie)?.value;
-    if (storage && dashboardToken) await dashboardAccounts(storage).signOut(dashboardToken);
+    let dashboardToken = request.cookies.get(dashboardCookie)?.value;
+    if (storage) {
+      const accounts = dashboardAccounts(storage);
+      const saved = readRefreshSession(request.cookies.get(dashboardRefreshCookie)?.value, storage.serviceKey);
+      if (saved) {
+        const refreshed = await accounts.refresh(saved.refreshToken);
+        if (refreshed.status === 200) dashboardToken = refreshed.token;
+      }
+      if (dashboardToken) await accounts.signOut(dashboardToken);
+    }
     const response = go("/sales/sign-in");
     response.cookies.delete(pocketHrCookie);
-    response.cookies.set(dashboardCookie, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+    clearDashboardSession(response);
     return response;
   }
 
@@ -41,9 +51,7 @@ export async function POST(request: NextRequest) {
     if (session.status !== 200) return error(session.status === 503 ? "unavailable" : "credentials");
     const response = go("/sales");
     response.cookies.delete(pocketHrCookie);
-    response.cookies.set(dashboardCookie, session.token, {
-      httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: session.maxAge,
-    });
+    setDashboardSession(response, session, storage.serviceKey);
     return response;
   }
 
