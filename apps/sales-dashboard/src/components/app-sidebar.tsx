@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { IconChevronRight } from "@tabler/icons-react";
 
@@ -144,9 +144,10 @@ function NavEntry({ item, pathname }: { item: NavItem; pathname: string }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
-        <Link href={item.url ?? "#"} onClick={closeMobile}>
+        <Link href={item.url ?? "#"} prefetch={item.url?.startsWith("/sales") ? true : undefined} onClick={closeMobile}>
           {item.icon && <item.icon className="size-4" />}
           <span>{item.title}</span>
+          {item.url?.startsWith("/sales") && <NavPending />}
         </Link>
       </SidebarMenuButton>
       {item.badge && (
@@ -156,4 +157,9 @@ function NavEntry({ item, pathname }: { item: NavItem; pathname: string }) {
       )}
     </SidebarMenuItem>
   );
+}
+
+function NavPending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span aria-hidden className="ml-auto size-3 animate-spin rounded-full border-2 border-current border-r-transparent" /> : null;
 }

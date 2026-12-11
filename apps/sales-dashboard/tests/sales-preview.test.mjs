@@ -41,7 +41,7 @@ for (const mobile of [false, true]) {
     await page.waitForURL("**/sales/chat?q=May");
     assert.equal(await page.getByRole("link", { name: /Kyaw Zin/ }).count(), 0);
     await page.getByRole("link", { name: /May Thazin/ }).click();
-    await page.getByText("I’ve transferred 65,000 MMK and attached the slip.").waitFor();
+    await page.getByRole("list").getByText("I’ve transferred 65,000 MMK and attached the slip.").waitFor();
     await page.getByRole("link", { name: "Back to conversations" }).click();
     await page.waitForURL("**/sales/chat?q=May");
     await page.getByRole("link", { name: /May Thazin/ }).click();
