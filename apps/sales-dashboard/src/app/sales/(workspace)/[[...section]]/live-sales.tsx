@@ -7,12 +7,12 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { chatIdPattern, liveSales, saleIdPattern, type LiveOrder } from "@/lib/sales/live-store";
 import { ActivationControls, ChatControls, ReviewControls, ServiceEditor } from "./admin-controls";
+import { paymentLabel, activationLabel } from "./live-order-status";
+import { LiveRefresh } from "./live-refresh";
 
 const titles = { chat: "Chat", orders: "Orders", activation: "Account Activation" } as const;
 type Store = ReturnType<typeof liveSales>;
 type OrderSection = Exclude<keyof typeof titles, "chat">;
-const paymentLabels = { waiting: "Awaiting transfer", review: "Needs review", approved: "Approved", rejected: "Rejected" };
-const activationLabels = { waiting: "Waiting for customer email", requested: "Account requested", ready: "Account ready" };
 const deliveryLabels = {
   queued: "Login details queued",
   sending: "Sending login details",
@@ -37,9 +37,9 @@ function Search({ base, query }: { base: string; query: string }) {
 function OrderLink({ order, section }: { order: LiveOrder; section: OrderSection }) {
   const delivery = order.panellist_sale_delivery[0]?.status;
   const label = section === "activation"
-    ? (delivery === "failed" ? deliveryLabels.failed : activationLabels[order.activation_status])
-    : paymentLabels[order.payment_status];
-  return <Link href={`/sales/${section}/${order.id}`}
+    ? (delivery === "failed" ? deliveryLabels.failed : (activationLabel(order) ?? paymentLabel(order)))
+    : paymentLabel(order);
+  return <Link prefetch={false} href={`/sales/${section}/${order.id}`}
     className="flex flex-wrap items-center justify-between gap-2 rounded-md px-2 py-3 hover:bg-muted">
     <div className="min-w-0">
       <div className="break-words text-sm font-medium">{order.panellist_sale_conversations.customer_name}</div>
@@ -109,16 +109,18 @@ async function Orders({ store, section, id, query }: { store: Store; section: Or
     if (!order) notFound();
     const delivery = order.panellist_sale_delivery[0]?.status;
     const paid = order.payment_status === "approved" ? "confirmed" : order.payment_status;
+    const activation = activationLabel(order);
     return <>
       <PageHeader title={order.panellist_sale_conversations.customer_name} description={order.product_title}>
-        <Button asChild variant="outline"><Link href={`/sales/${section}`}>Back to {titles[section]}</Link></Button>
+        <LiveRefresh />
+        <Button asChild variant="outline"><Link href={`/sales/${section}`} prefetch={false}>Back to {titles[section]}</Link></Button>
       </PageHeader>
       <Card>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{order.amount_mmk.toLocaleString("en-US")} MMK</span>
-            <Badge variant="outline">{paymentLabels[order.payment_status]}</Badge>
-            <Badge variant="outline">{activationLabels[order.activation_status]}</Badge>
+            <Badge variant="outline">{paymentLabel(order)}</Badge>
+            {activation && <Badge variant="outline">{activation}</Badge>}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline"><Link href={`/sales/chat/${order.chat_id}`}>View chat</Link></Button>
@@ -129,6 +131,10 @@ async function Orders({ store, section, id, query }: { store: Store; section: Or
               <Link href={`/sales/activation/${order.id}`}>View activation</Link>
             </Button>}
           </div>
+          {order.customer_email && section !== "activation" && <div>
+            <p className="text-xs text-muted-foreground">Customer email</p>
+            <p className="text-sm font-medium break-all">{order.customer_email}</p>
+          </div>}
           <ReviewControls id={order.id} status={paid} live />
           {section === "activation" && order.activation_status === "requested" && order.customer_email && (
             <ActivationControls id={order.id} email={order.customer_email} live />
@@ -146,7 +152,7 @@ async function Orders({ store, section, id, query }: { store: Store; section: Or
 
   const orders = await store.listOrders(section, query);
   return <>
-    <PageHeader title={titles[section]} />
+    <PageHeader title={titles[section]}><LiveRefresh /></PageHeader>
     <Search base={`/sales/${section}`} query={query} />
     {orders.length ? <Card><CardContent className="divide-y">
       {orders.map(order => <OrderLink key={order.id} order={order} section={section} />)}
@@ -164,7 +170,7 @@ async function Overview({ store }: { store: Store }) {
     { title: "Activation pending", href: "/sales/activation" },
   ];
   return <>
-    <PageHeader title="Sales overview" />
+    <PageHeader title="Sales overview"><LiveRefresh /></PageHeader>
     <div className="grid gap-3 sm:grid-cols-3">
       {cards.map((item, index) => <Link key={item.title} href={item.href} className="rounded-xl focus-visible:outline-2">
         <Card className="h-full transition-colors hover:border-foreground/30">
