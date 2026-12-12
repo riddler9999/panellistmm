@@ -56,3 +56,22 @@ test('expired worker lease recovers without allowing old worker to complete',asy
  const b=await claim();assert.notEqual(b.lease,old.lease);assert.equal((await finish(old,'stale'))[0].r,false);
  assert.equal((await finish(b,'hello'))[0].r,true);
 });
+test('pause then resume never replays previously queued intent',async()=>{
+ await receive('666','1','place old order');await mature('666');
+ await sql("update panellist_sale_conversations set paused=true where chat_id='666'");
+ await sql("update panellist_sale_conversations set paused=false where chat_id='666'");
+ assert.equal((await claim()).action,'stop');
+ await receive('666','2','new question');await mature('666');
+ const fresh=await claim();assert.equal(fresh.body,'new question');
+ assert.equal((await finish(fresh,'fresh'))[0].r,true);
+});
+test('interleaved chats never share a batch', async()=>{
+ await receive('777','1','A1');await receive('888','1','B1');await receive('777','2','A2');
+ await mature('777');await mature('888');
+ const one=await claim(), two=await claim();
+ assert.notEqual(one.chat_id,two.chat_id);
+ for(const b of [one,two]){
+  assert.equal(b.body,b.chat_id==='777'?'A1\n\nA2':'B1');
+  assert.equal((await finish(b,'answer'))[0].r,true);
+ }
+});

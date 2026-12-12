@@ -22,6 +22,22 @@ revoke all on public.panellist_sale_reply_events, public.panellist_sale_reply_le
 grant select,insert,update,delete on public.panellist_sale_reply_events,public.panellist_sale_reply_leases to service_role;
 grant usage,select on sequence public.panellist_sale_reply_events_id_seq to service_role;
 
+-- Taking over a chat cancels unsent AI work even if a worker has not
+-- acquired it yet. Keep the customer messages in the inbox.
+create function public.panellist_sale_discard_paused_reply_batch() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  delete from public.panellist_sale_reply_events where chat_id=new.chat_id;
+  delete from public.panellist_sale_reply_leases where chat_id=new.chat_id;
+  return new;
+end;
+$$;
+revoke execute on function public.panellist_sale_discard_paused_reply_batch() from public,anon,authenticated;
+create trigger panellist_sale_discard_paused_reply_batch
+after update of paused on public.panellist_sale_conversations
+for each row when (new.paused is true and old.paused is distinct from new.paused)
+execute function public.panellist_sale_discard_paused_reply_batch();
+
 -- Persist the event and the reply work in the same transaction. Leave receipt, Gmail,
 -- commands and intentional manual takeover on their existing deterministic paths.
 create function public.panellist_sale_receive_batched(p_update jsonb) returns jsonb
