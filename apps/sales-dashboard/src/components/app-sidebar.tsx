@@ -74,6 +74,7 @@ export function AppSidebar({ sales = false, liveSales = false }: { sales?: boole
       </SidebarContent>
 
       <SidebarFooter>
+        {sales && liveSales && <Link href="/sales/change-password" className="group-data-[collapsible=icon]:hidden rounded-md p-2 text-sm hover:bg-sidebar-accent">Change password</Link>}
         {sales ? (
           <form method="post" action={liveSales ? "/api/sales/pocket-hr" : "/api/sales/sign-out"} className="group-data-[collapsible=icon]:hidden">
             {liveSales && <input type="hidden" name="action" value="sign-out" />}
