@@ -1,3 +1,5 @@
+import { changePassword } from "./password";
+
 export const dashboardCookie = "__Host-panellist-dashboard";
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const dashboardRole = "panellist_dashboard_role";
@@ -49,6 +51,10 @@ export function dashboardAccounts(config: Config, send = fetch) {
   }
 
   return {
+    changePassword(token: unknown, current: unknown, next: unknown) {
+      return changePassword(session, trustedRole, validDashboardToken, token, current, next);
+    },
+
     async signIn(email: string, password: string) {
       try {
         const response = await session("token?grant_type=password", {
