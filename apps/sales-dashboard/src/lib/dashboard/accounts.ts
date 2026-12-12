@@ -1,4 +1,4 @@
-import { changePassword } from "./password";
+import { changePassword } from "./password.ts";
 
 export const dashboardCookie = "__Host-panellist-dashboard";
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
