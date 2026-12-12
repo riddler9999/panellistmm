@@ -6,10 +6,10 @@ import { previewKey } from "@/lib/sales/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function SalesSignIn({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SalesSignIn({ searchParams }: { searchParams: Promise<{ error?: string; changed?: string }> }) {
   const enabled = !!previewKey();
   const live = Boolean(pocketHrSettings());
-  const { error } = await searchParams;
+  const { error, changed } = await searchParams;
   const message = error === "credentials" ? "Sign-in failed. Check your email and password."
     : error === "unavailable" ? "Sign-in is temporarily unavailable." : "";
   return (
@@ -31,6 +31,7 @@ export default async function SalesSignIn({ searchParams }: { searchParams: Prom
             </label>
             <Button>Sign in</Button>
           </form>
+          {changed === "1" && <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">Password changed. Sign in with your new password.</p>}
           {message && <p className="text-sm text-destructive" role="alert">{message}</p>}
         </CardContent>}
         {enabled && (

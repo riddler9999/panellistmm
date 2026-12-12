@@ -30,6 +30,27 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
+  if (action === "change-password") {
+    const storage = dashboardStorage();
+    const token = request.cookies.get(dashboardCookie)?.value;
+    if (!token) return go("/sales/sign-in");
+    if (!storage) return go("/sales/change-password?error=unavailable");
+    const current = data?.get("currentPassword");
+    const next = data?.get("newPassword");
+    const confirmation = data?.get("confirmPassword");
+    if (typeof next !== "string" || next !== confirmation) return go("/sales/change-password?error=mismatch");
+    const accounts = dashboardAccounts(storage);
+    const status = await accounts.changePassword(token, current, next);
+    if (status !== 200) {
+      const code = status === 401 || status === 403 ? "credentials" : status === 422 ? "invalid" : status === 429 ? "rate" : "unavailable";
+      return go("/sales/change-password?error=" + code);
+    }
+    await accounts.signOut(token);
+    const response = go("/sales/sign-in?changed=1");
+    response.cookies.set(dashboardCookie, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+    return response;
+  }
+
   if (action === "dashboard-sign-in") {
     const emailInput = data?.get("email");
     const password = data?.get("password");
