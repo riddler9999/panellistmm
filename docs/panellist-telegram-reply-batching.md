@@ -1,0 +1,8 @@
+# PanellistMM Telegram စာစုဖြေခြင်း
+- တွေ့ရှိချက်: Production မှာ customer စာ ၂ စောင် ၀.၃၃ စက္ကန့်ခြားဝင်ပြီး reply တစ်စောင်သာ ရခဲ့သည်။ Active workflow က chat တစ်ခုကို Agent session တစ်ခုနဲ့ event တစ်ခုစီ သီးသန့်ခေါ်သည်။ Exact failed execution မရှိသဖြင့် session collision ဖြစ်ခဲ့ကြောင်း မဆိုလိုပါ။
+- သတ်မှတ်ချက်: တစ်ယောက်တည်းရဲ့ automation ဖြေဖို့လိုတဲ့ စာတွေကို နောက်ဆုံးစာဝင်ပြီး ၂ စက္ကန့် ငြိမ်သွားမှ မူရင်းအစဉ်အတိုင်း တစ်ကြိမ်တည်း Agent ဆီပို့သည်။ Worker က ၃ စက္ကန့်တစ်ကြိမ် စစ်သည်။ Gmail၊ screenshot၊ payment review နှင့် activation ရဲ့ existing rules မပြောင်းပါ။
+- Worker က စာဖြေနေစဉ် နောက်စာဝင်ရင် အဟောင်း reply/action မပို့ဘဲ အရင်စာတွေပါ ထပ်စုပြီးဖြေသည်။ Worker crash ဖြစ်လျှင် ၃ မိနစ် lease ကျော်မှ ပြန်ယူနိုင်ပြီး worker အဟောင်းက အပြီးသတ်မလုပ်နိုင်ပါ။
+- Admin က Auto Reply ပိတ်လိုက်ရင် စောင့်နေတဲ့ AI အဖြေကို ပယ်မယ်။ Customer ရဲ့ မူရင်းစာတွေက Inbox မှာ ကျန်မယ်။ Auto Reply ပြန်ဖွင့်ရင် စာဟောင်းကြောင့် order မတက်ပါ။
+- စမ်းရန်: PGlite သီးသန့်ထဲမှာ `PGLITE_MODULE=<pglite ESM path> node --test workflows/tests/telegram-batch.test.mjs`။ Existing SQL entrypoints ကို fixture နဲ့ အစားထိုးထားတဲ့ test ဖြစ်လို့ live order/payment စမ်းထားတာ မဟုတ်ပါ။
+- Release gate: migration ကို sandbox တွင် test၊ exact published workflow export နှင့် patch ကို တိုက်စစ်၊ n8n workflow validation နှင့် two-chat / same-chat / rapid follow-up smoke test လုပ်ရန်။ ပြီးမှ migration နှင့် n8n publish ကို အစဉ်လိုက်လုပ်ရန်။ ဒီ PR က database migration မတင်၊ n8n မ publish ပါ။
+- Rollback: ယခင် published workflow ကို ပြန်သုံးပါ။ Batch pending စာကို မဖျက်၊ မ replay လုပ်ခင် အဖြေထွက်ထားသလား စစ်ပါ။ အဟောင်းနဲ့ အသစ် version တပြိုင်နက် Telegram webhook နှစ်ခု မဖွင့်ပါနှင့်။
